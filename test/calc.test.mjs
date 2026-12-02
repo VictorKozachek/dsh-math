@@ -134,6 +134,38 @@ test("теги #solve, #diff, #int, #eval", () => {
   assert.equal(value.data.text, "1024");
 });
 
+test("ОДУ первого порядка", () => {
+  const growth = C.findCalc("#ode y' = y, y(0) = 1, x = 0..2", 0);
+  assert.ok(growth);
+  assert.match(growth.data.text, /y\(2\) = 7\.389/); // e^2
+  assert.match(growth.data.latex, /\\begin\{array\}/);
+
+  const decay = C.findCalc("#ode y' = -y, y(0) = 1, x = 0..5", 0);
+  assert.ok(decay);
+  assert.match(decay.data.text, /0\.006737/); // e^-5
+});
+
+test("ОДУ второго порядка: гармонический осциллятор", () => {
+  const oscillator = C.findCalc("#ode y'' = -y, y(0) = 1, y'(0) = 0, x = 0..6.2832", 0);
+  assert.ok(oscillator);
+  assert.match(oscillator.data.text, /y\(3\.1416\) = -1/); // y(pi) = -1
+  assert.match(oscillator.data.text, /y\(6\.2832\) = 1/); // y(2pi) = 1
+});
+
+test("ОДУ с затуханием", () => {
+  const damped = C.findCalc("#ode y'' = -y - 0.2y', y(0) = 1, y'(0) = 0, x = 0..10", 0);
+  assert.ok(damped);
+  const values = damped.data.text.match(/y\([^)]*\) = (-?[\d.]+)/g);
+  assert.ok(values.length >= 5);
+});
+
+test("ОДУ: неправильные условия остаются текстом", () => {
+  assert.equal(C.findCalc("#ode y' = y", 0), undefined);
+  assert.equal(C.findCalc("#ode y'' = -y, y(0) = 1, x = 0..5", 0), undefined); // нет y'(0)
+  assert.equal(C.findCalc("#ode y' = y, y(0) = 1, x = 2..5", 0), undefined); // диапазон не с x0
+  assert.equal(C.findCalc("#ode y' = y, y(0) = 1, x = 5..0", 0), undefined); // конец меньше начала
+});
+
 test("неизвестные теги не трогаются", () => {
   assert.equal(C.findCalc("#тег 2+2", 0), undefined);
   assert.equal(C.findCalc("#foo 2+2", 0), undefined);

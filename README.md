@@ -111,6 +111,21 @@ typeset with KaTeX. Nothing is sent to any service: it is local JavaScript.
 In `#solve` the variable is detected from the equation; in `#int` it is detected
 from the integrand. `#diff` defaults to `x`, `#eval` is just the value.
 
+### Differential equations
+
+| You type | You get |
+|---|---|
+| `#ode y' = y, y(0) = 1, x = 0..2` | a table y(x): 1 → 7.389 (e²) |
+| `#ode y' = -y, y(0) = 1, x = 0..5` | decay down to 0.00674 |
+| `#ode y'' = -y, y(0) = 1, y'(0) = 0, x = 0..6.28` | harmonic oscillator, y(π) = −1 |
+| `#ode y'' = -y - 0.2y', y(0) = 1, y'(0) = 0, x = 0..10` | damped oscillations |
+
+Syntax: the equation (`y'` or `y''`), initial conditions (`y(x0) = …`, and
+`y'(x0) = …` for the second order), and optionally the range `x = a..b`
+(defaults to `x0..x0+1`). Solved numerically by the classic 4th-order Runge–Kutta
+with 2000 steps; the result is a 5-point table. Wrong or incomplete input stays
+plain text.
+
 ## Assistant replies
 
 - a formula shown as red raw source (`.katex-error`) is re-rendered with the
