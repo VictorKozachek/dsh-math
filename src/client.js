@@ -1,0 +1,305 @@
+/**
+ * Браузерная половина `dsh-math`.
+ *
+ * Формат файла: классическая обёртка `window.__ModuleLoader__.load`, которую
+ * ядро DSH материализует лениво (`factory(require)` → exports). React берётся из
+ * базовой таблицы модулей оболочки, поэтому ни сборщика, ни JSX не нужно —
+ * `lib/client.js` собирается из этого файла скриптом `tools/build.mjs` вместе
+ * с KaTeX и mhchem.
+ *
+ * Что делает плагин.
+ *
+ *  1. Формулы в сообщениях пользователя. Сообщения пользователя рисуются как
+ *     простой текст (`UserText`), markdown там не работает — значит, и KaTeX
+ *     тоже. Плагин добавляет ровно одно исключение: находит `$...$` и
+ *     `$$...$$` и рисует их так же, как в ответах ассистента. Для этого
+ *     используются документированные механизмы:
+ *       - `ctx.uiConversation.userText.register(rule)` — синхронный
+ *         `match(text, from)` возвращает кандидата `{ id, start, end, data }`;
+ *       - слот `conversation.user.text.node` — рендерер узла с тем же `key`.
+ *
+ *  2. Формулы в ответах ассистента. Их рисует сама оболочка, но без пакета
+ *     физических макросов и без mhchem: `\abs{x}`, `\ket{\psi}`, `\ce{H2O}`
+ *     для неё — неизвестные команды, и она показывает красный исходник.
+ *     Плагин доводит готовый DOM: такие формулы он перерисовывает своим KaTeX
+ *     с макропакетом, а совсем неразборные заменяет аккуратным бейджем
+ *     «формула» с раскрываемым исходником и ошибкой в подсказке.
+ *
+ *  3. По клику на формулу её TeX копируется в буфер обмена.
+ *
+ * Точки расширения markdown-узлов у ответов ассистента в DSH не объявлены,
+ * поэтому второй пункт сделан постобработкой DOM — сознательно и аккуратно:
+ * обрабатываются только готовые узлы, результаты помечаются атрибутом и повторно
+ * не трогаются.
+ */
+window.__ModuleLoader__.load({
+  id: "@vkozachek/dsh-math",
+  factory: (require) => {
+    var module = { exports: {} };
+    var exports = module.exports;
+
+    const React = require("react");
+    const h = React.createElement;
+
+    /** Логика из `src/pure.js` (в собранном файле уже лежит рядом). */
+    const M = globalThis.DshMath;
+    /** KaTeX из собранного бандла; UMD-сборка кладёт его в `globalThis`. */
+    const katex = globalThis.katex;
+
+    /** Метки, чтобы постобработка не зацикливалась на собственных результатах. */
+    const DONE = "data-dsh-math-done";
+    const USER = "data-dsh-math-user";
+    const STYLE_ID = "dsh-math-style";
+    const DEBOUNCE_MS = 150;
+
+    /** Блочная формула в сообщении пользователя: отдельной строкой, как уравнение. */
+    const DISPLAY_STYLE = {
+      display: "block",
+      margin: "8px 0",
+      textAlign: "left",
+    };
+
+    /** Стили плагина: бейдж вместо красного исходника и раскрываемый код. */
+    const STYLE =
+      "." + "dsh-math-errwrap{display:inline-flex;flex-direction:column;align-items:flex-start;vertical-align:baseline}" +
+      ".dsh-math-err{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:6px;" +
+      "border:1px dashed rgba(127,127,127,.55);background:rgba(127,127,127,.14);color:inherit;" +
+      "font:inherit;font-size:.92em;cursor:pointer;white-space:nowrap;opacity:.85}" +
+      ".dsh-math-err:hover{opacity:1}" +
+      ".dsh-math-err::before{content:'\\2211';opacity:.6}" +
+      ".dsh-math-src{margin-top:3px;padding:4px 7px;border-radius:6px;font-size:.85em;white-space:pre-wrap;" +
+      "overflow-x:auto;max-width:min(72ch,100%);background:rgba(127,127,127,.12);" +
+      "font-family:ui-monospace,SFMono-Regular,Menlo,monospace}" +
+      ".dsh-math-copy{cursor:copy}";
+
+    /**
+     * Скопировать текст в буфер обмена, если браузер это разрешает.
+     *
+     * @param text - что копировать.
+     */
+    function copyText(text) {
+      const clipboard = typeof navigator === "undefined" ? void 0 : navigator.clipboard;
+      if (clipboard === void 0 || clipboard === null) return;
+      if (typeof clipboard.writeText !== "function") return;
+      clipboard.writeText(text).catch(() => void 0);
+    }
+
+    /**
+     * TeX-исходник уже отрисованной формулы: KaTeX кладёт его в MathML-разметку.
+     *
+     * @param element - корень формулы.
+     * @returns TeX или пустая строка.
+     */
+    function texOf(element) {
+      const annotation = element.querySelector('annotation[encoding="application/x-tex"]');
+      if (annotation !== null && typeof annotation.textContent === "string") {
+        return annotation.textContent;
+      }
+      return element.getAttribute("data-tex") || "";
+    }
+
+    /**
+     * Отрисовать формулу в span: HTML KaTeX кладётся через `dangerouslySetInnerHTML`,
+     * поэтому компонент не зависит от JSX.
+     *
+     * @param tex - TeX.
+     * @param display - блочная формула?
+     * @returns Готовый React-узел.
+     */
+    function formulaNode(tex, display) {
+      const result = M.render(katex, tex, { displayMode: display });
+      const html = result.ok ? result.html : M.escapeHtml(tex);
+      return h("span", {
+        [USER]: "",
+        "data-tex": result.tex,
+        style: display ? DISPLAY_STYLE : void 0,
+        title: "Click to copy TeX",
+        className: "dsh-math-copy",
+        dangerouslySetInnerHTML: { __html: html },
+        onClick: () => copyText(result.tex),
+      });
+    }
+
+    /**
+     * Рендерер узла `conversation.user.text.node`: формула в сообщении пользователя.
+     *
+     * @param props - `{ node }`; `node.data` = `{ tex, display }`.
+     * @returns Формула или исходный текст, если формула не разобралась.
+     */
+    function UserMath({ node }) {
+      const data = (node && node.data) || {};
+      const tex = typeof data.tex === "string" ? data.tex : "";
+      const display = data.display === true;
+
+      // Разбор повторяется только при смене текста: renderToString не бесплатный.
+      return React.useMemo(() => formulaNode(tex, display), [tex, display]);
+    }
+
+    /** Вставить стили плагина один раз. */
+    function injectStyle() {
+      if (typeof document === "undefined") return;
+      if (document.getElementById(STYLE_ID) !== null) return;
+      const style = document.createElement("style");
+      style.id = STYLE_ID;
+      style.textContent = STYLE;
+      document.head.appendChild(style);
+    }
+
+    /**
+     * Заменить красный исходник, который показала оболочка, на что-то осмысленное:
+     * перерисованную формулу или компактный бейдж.
+     *
+     * @param element - `.katex-error`.
+     */
+    function fixBroken(element) {
+      if (element.hasAttribute(DONE)) return;
+      element.setAttribute(DONE, "broken");
+
+      const raw = element.textContent || "";
+      const reason = element.getAttribute("title") || "";
+      const result = M.render(katex, raw, { displayMode: false });
+
+      if (result.ok) {
+        const holder = document.createElement("span");
+        holder.setAttribute(DONE, "fixed");
+        holder.setAttribute("data-tex", result.tex);
+        holder.className = "dsh-math-copy";
+        holder.title =
+          "Rendered by dsh-math (macro pack + mhchem). Click to copy TeX";
+        holder.innerHTML = result.html;
+        holder.addEventListener("click", () => copyText(result.tex));
+        element.replaceWith(holder);
+        return;
+      }
+
+      const wrap = document.createElement("span");
+      wrap.className = "dsh-math-errwrap";
+      wrap.setAttribute(DONE, "failed");
+
+      const badge = document.createElement("button");
+      badge.type = "button";
+      badge.className = "dsh-math-err";
+      badge.textContent = "formula";
+      badge.title = "Formula is not parsed: " + (result.reason || reason || "KaTeX error");
+
+      const source = document.createElement("code");
+      source.className = "dsh-math-src";
+      source.hidden = true;
+      source.textContent = raw;
+
+      badge.addEventListener("click", () => {
+        source.hidden = !source.hidden;
+      });
+
+      wrap.append(badge, source);
+      element.replaceWith(wrap);
+    }
+
+    /**
+     * Пометить корректно отрисованную оболочкой формулу: клик копирует TeX.
+     *
+     * @param element - корень `.katex`.
+     */
+    function enhanceFormula(element) {
+      if (element.closest("[" + DONE + "]") !== null) return;
+      if (element.closest("[" + USER + "]") !== null) return;
+      const tex = texOf(element);
+      if (tex === "") return;
+      element.setAttribute(DONE, "ok");
+      element.setAttribute("data-tex", tex);
+      element.classList.add("dsh-math-copy");
+      element.title = "Click to copy TeX";
+      element.addEventListener("click", () => copyText(element.getAttribute("data-tex") || ""));
+    }
+
+    /** Обработать всё, что появилось в чате с прошлого прохода. */
+    function scan() {
+      if (typeof document === "undefined") return;
+      injectStyle();
+      document.querySelectorAll(".katex-error").forEach(fixBroken);
+      document.querySelectorAll(".katex").forEach(enhanceFormula);
+    }
+
+    /** Наблюдатель за чатом: сообщения стримятся, DOM дорисовывается постепенно. */
+    let observer = null;
+    let timer = null;
+
+    /** Запустить постобработку и наблюдение. */
+    function start() {
+      if (typeof document === "undefined") return;
+      if (document.body === null) {
+        // Плагин активируется после монтирования приложения, но на всякий случай
+        // ждём готовности тела документа, а не подписываемся на пустоту.
+        document.addEventListener("DOMContentLoaded", start, { once: true });
+        return;
+      }
+      scan();
+      if (typeof MutationObserver !== "function") return;
+      if (observer !== null) return;
+      observer = new MutationObserver(() => {
+        if (timer !== null) return;
+        timer = setTimeout(() => {
+          timer = null;
+          scan();
+        }, DEBOUNCE_MS);
+      });
+      if (document.body !== null) observer.observe(document.body, { childList: true, subtree: true });
+    }
+
+    /** Остановить наблюдение (при выгрузке плагина). */
+    function stop() {
+      if (observer !== null) observer.disconnect();
+      observer = null;
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    }
+
+    /**
+     * Регистрация правил и рендерера.
+     *
+     * @param ctx - клиентский контекст плагина.
+     */
+    function apply(ctx) {
+      ctx.uiConversation.userText.register({
+        id: M.KEY,
+        order: M.ORDER,
+        match(text, from) {
+          return M.findMath(text, from, katex);
+        },
+      });
+
+      ctx.slots.inject("conversation.user.text.node", () =>
+        ctx.slots.register(
+          { name: "conversation.user.text.node", key: M.KEY, priority: 100 },
+          UserMath,
+        ),
+      );
+
+      start();
+      if (typeof ctx.on === "function") ctx.on("dispose", stop);
+    }
+
+    exports.apply = apply;
+    exports.inject = ["slots", "uiConversation"];
+
+    // Внутренности для тестов; рантайм DSH их не читает.
+    exports.__internals = {
+      UserMath,
+      formulaNode,
+      fixBroken,
+      enhanceFormula,
+      scan,
+      start,
+      stop,
+      copyText,
+      texOf,
+      KEY: M.KEY,
+      ORDER: M.ORDER,
+      DONE,
+      USER,
+      STYLE_ID,
+    };
+
+    return module.exports;
+  },
+});

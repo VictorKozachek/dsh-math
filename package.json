@@ -1,0 +1,71 @@
+{
+  "name": "@vkozachek/dsh-math",
+  "version": "0.1.0",
+  "description": "Формулы в чате DeepSeek Harness: рендер LaTeX в сообщениях пользователя, пакет физических макросов, mhchem и аккуратные ошибки формул",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/client.js",
+    "cordis.patch.yml",
+    "install.sh",
+    "uninstall.sh"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": []
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.2"
+  },
+  "devDependencies": {
+    "katex": "0.18.7"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "prepublishOnly": "node tools/build.mjs && node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "katex",
+    "math",
+    "latex",
+    "formula",
+    "physics",
+    "mhchem",
+    "chat-ui",
+    "deepseek",
+    "deepseek-harness-desktop",
+    "dsh-desktop"
+  ],
+  "author": "Victor <vkozachek@me.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VictorKozachek/dsh-math.git"
+  },
+  "bugs": {
+    "url": "https://github.com/VictorKozachek/dsh-math/issues"
+  },
+  "homepage": "https://github.com/VictorKozachek/dsh-math#readme",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/"
+  }
+}
