@@ -61,10 +61,15 @@ const banner = `/*!
 `;
 
 const output = `${banner}(function () {
-/* ---- KaTeX ${version} (UMD: кладёт себя в globalThis.katex) ---- */
+/* ---- KaTeX ${version}: UMD, принудительно глобальная ветка ---- */
+(function (module, exports, define, require) {
 ${katex}
-/* ---- KaTeX mhchem (регистрирует \\ce и \\pu) ---- */
+})(void 0, void 0, void 0, void 0);
+
+/* ---- mhchem: регистрирует \\ce и \\pu в globalThis.katex ---- */
+(function (module, exports, define, require) {
 ${mhchem}
+})(void 0, void 0, void 0, void 0);
 /* ---- чистая логика плагина ---- */
 ${pure}
 /* ---- вычислительный движок ---- */

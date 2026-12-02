@@ -118,6 +118,53 @@ test("бандл исполняется и регистрирует правил
   assert.equal(result.props["data-tex"], "4");
 });
 
+test("бандл не зависит от module/exports загрузчика", () => {
+  const loaded = [];
+  globalThis.self = globalThis;
+  globalThis.window = {
+    __ModuleLoader__: {
+      load(descriptor) {
+        loaded.push(descriptor);
+      },
+    },
+  };
+  delete globalThis.katex;
+  delete globalThis.DshMath;
+  delete globalThis.DshCalc;
+  delete globalThis.__dshMath;
+
+  const React = {
+    createElement: (type, props) => ({ type, props }),
+    useMemo: (factory) => factory(),
+  };
+  const fakeRequire = (id) => {
+    if (id === "react") return React;
+    throw new Error(`неожиданный модуль: ${id}`);
+  };
+  const fakeModule = { exports: {} };
+
+  // Загрузчик может исполнять файл в области видимости с module/exports/require.
+  // Бандл обязан остаться работоспособным: KaTeX уходит в globalThis, а фабрика
+  // регистрируется через window.__ModuleLoader__.
+  // eslint-disable-next-line no-new-func
+  new Function("module", "exports", "require", read("lib/client.js"))(
+    fakeModule, fakeModule.exports, fakeRequire);
+
+  assert.equal(loaded.length, 1);
+  assert.equal(loaded[0].id, "@vkozachek/dsh-math");
+  assert.equal(typeof globalThis.katex, "object");
+  assert.equal(globalThis.katex.version, "0.18.7");
+  assert.equal(typeof globalThis.DshMath.render, "function");
+  assert.equal(typeof globalThis.DshCalc.compute, "function");
+  assert.equal(globalThis.__dshMath.loaded, true);
+  assert.equal(globalThis.__dshMath.katex, true);
+  assert.equal(globalThis.__dshMath.calc, true);
+
+  const exports = loaded[0].factory(fakeRequire);
+  assert.equal(typeof exports.apply, "function");
+  assert.equal(globalThis.__dshMath.active, false); // apply() ещё не вызывали
+});
+
 test("правило регистрируется в uiConversation, рендерер — в слот", () => {
   const loaded = [];
   globalThis.self = globalThis;

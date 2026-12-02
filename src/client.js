@@ -32,6 +32,19 @@
  * обрабатываются только готовые узлы, результаты помечаются атрибутом и повторно
  * не трогаются.
  */
+/**
+ * Диагностический маркер уровня бандла: виден в DevTools, даже если фабрика
+ * почему-либо не запустилась. `loaded: true` — файл доехал до браузера;
+ * `katex`/`calc` — встроенные библиотеки поднялись; `active` — apply() вызван.
+ */
+globalThis.__dshMath = {
+  id: "@vkozachek/dsh-math",
+  loaded: true,
+  katex: globalThis.katex !== void 0,
+  calc: globalThis.DshCalc !== void 0,
+  active: false,
+};
+
 window.__ModuleLoader__.load({
   id: "@vkozachek/dsh-math",
   factory: (require) => {
@@ -47,6 +60,11 @@ window.__ModuleLoader__.load({
     const C = globalThis.DshCalc;
     /** KaTeX из собранного бандла; UMD-сборка кладёт его в `globalThis`. */
     const katex = globalThis.katex;
+    /** Быстрая диагностика из консоли DevTools и для тестов. */
+    const DIAG = globalThis.__dshMath || { id: "@vkozachek/dsh-math" };
+    DIAG.katex = katex !== void 0;
+    DIAG.calc = C !== void 0;
+
 
     /** Метки, чтобы постобработка не зацикливалась на собственных результатах. */
     const DONE = "data-dsh-math-done";
@@ -336,6 +354,12 @@ window.__ModuleLoader__.load({
       }
 
       start();
+      DIAG.active = true;
+      console.info("[dsh-math] active:", DIAG.id,
+        "| katex:", DIAG.katex, "| calc:", DIAG.calc);
+      if (typeof document !== "undefined" && document.documentElement !== null) {
+        document.documentElement.setAttribute("data-dsh-math-active", "1");
+      }
       if (typeof ctx.on === "function") ctx.on("dispose", stop);
     }
 
