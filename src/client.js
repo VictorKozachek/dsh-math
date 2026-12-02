@@ -174,51 +174,55 @@ window.__ModuleLoader__.load({
       const data = (node && node.data) || {};
       const expr = typeof data.expr === "string" ? data.expr : "";
       const latex = typeof data.latex === "string" ? data.latex : "";
+      const table = typeof data.table === "string" ? data.table : "";
+      const svg = typeof data.svg === "string" ? data.svg : "";
 
       return React.useMemo(() => {
-        const svg = typeof data.svg === "string" ? data.svg : "";
+        const formula = latex !== "" ? M.render(katex, latex, {}) : { ok: false };
+        const grid = table !== "" ? M.render(katex, table, {}) : { ok: false };
+        const formulaHtml = formula.ok ? formula.html : "";
+        const gridHtml = grid.ok ? grid.html : "";
+
+        const parts = [];
+        parts.push(h("code", { key: "expr", style: CALC_EXPR_STYLE, title: "Expression: " + expr }, expr));
+        if (formulaHtml !== "") {
+          parts.push(h("span", {
+            key: "formula",
+            "data-tex": latex,
+            style: { display: "block", margin: "4px 0" },
+            dangerouslySetInnerHTML: { __html: formulaHtml },
+            onClick: () => copyText(latex),
+          }));
+        }
+        if (gridHtml !== "") {
+          parts.push(h("span", {
+            key: "table",
+            style: { display: "block", margin: "4px 0" },
+            dangerouslySetInnerHTML: { __html: gridHtml },
+          }));
+        }
         if (svg !== "") {
-          // График: подпись-выражение, SVG и краткая сводка (min/max).
-          const formula = M.render(katex, latex, {});
-          return h(
-            "span",
-            { className: "dsh-katex-plot", style: { display: "block", margin: "8px 0" } },
-            h("code", { key: "expr", style: CALC_EXPR_STYLE, title: "Expression: " + expr }, expr),
-            formula.ok && latex !== ""
-              ? h("span", {
-                key: "formula",
-                style: { display: "block", margin: "4px 0" },
-                dangerouslySetInnerHTML: { __html: formula.html },
-              })
-              : null,
-            h("span", {
-              key: "svg",
-              style: { display: "block", marginTop: "4px", lineHeight: 0 },
-              dangerouslySetInnerHTML: { __html: svg },
-            }),
-            h("span", { key: "note", style: { display: "block", fontSize: "0.85em", opacity: 0.7 } },
-              data.text || ""),
-          );
+          parts.push(h("span", {
+            key: "svg",
+            style: { display: "block", marginTop: "4px", lineHeight: 0 },
+            dangerouslySetInnerHTML: { __html: svg },
+          }));
+        }
+        if (data.text) {
+          parts.push(h("span", { key: "note", style: { display: "block", fontSize: "0.85em", opacity: 0.7 } },
+            data.text));
         }
 
-        const rendered = M.render(katex, latex, {});
-        const html = rendered.ok ? rendered.html : M.escapeHtml(String(data.text || latex));
-        return h(
-          "span",
-          { "data-dsh-katex-calc": "", className: "dsh-katex-calc" },
-          h("code", { key: "expr", style: CALC_EXPR_STYLE, title: "Expression: " + expr },
-            expr),
-          h("span", { key: "arrow", style: { opacity: 0.55, margin: "0 5px" } }, "\u2192"),
-          h("span", {
-            key: "result",
-            "data-tex": latex,
-            className: "dsh-katex-copy",
-            title: "Click to copy the result (TeX)",
-            dangerouslySetInnerHTML: { __html: html },
-            onClick: () => copyText(latex),
-          }),
-        );
-      }, [expr, latex, data.svg, data.text]);
+        if (svg !== "") {
+          return h("span", { className: "dsh-katex-plot", style: { display: "block", margin: "8px 0" } }, ...parts);
+        }
+        if (formulaHtml !== "" || gridHtml !== "") {
+          return h("span", { className: "dsh-katex-calc", "data-dsh-katex-calc": "" }, ...parts);
+        }
+        return h("span", { className: "dsh-katex-calc", "data-dsh-katex-calc": "" },
+          h("code", { key: "expr", style: CALC_EXPR_STYLE, title: "Expression: " + expr }, expr),
+          h("span", { key: "note", style: { marginLeft: "6px" } }, String(data.text || "")));
+      }, [expr, latex, table, svg, data.text]);
     }
 
     /** Вставить стили плагина один раз. */

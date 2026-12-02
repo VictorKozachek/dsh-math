@@ -1894,6 +1894,17 @@
         return "y(" + formatNumber(item.x) + ") = " + formatNumber(item.y);
       }).join(", ");
 
+      // Функция решения выводится всегда, если она найдена; флаги numeric/plot
+      // только добавляют таблицу и/или график к ней.
+      var result = {
+        ok: true,
+        latex: analytic === null ? "" : analytic.latex,
+        text: analytic === null ? tableText : analytic.text,
+      };
+      if (wantNumeric || analytic === null) {
+        result.table = tableLatex;
+        result.text = analytic === null ? tableText : analytic.text + "; " + tableText;
+      }
       if (wantPlot) {
         var chart = chartFromPoints(
           samples.map(function (item) {
@@ -1902,22 +1913,11 @@
           from,
           to,
         );
-        if (chart.ok) {
-          if (wantNumeric) {
-            // Таблица + график: формула-таблица рисуется над кривой.
-            chart.latex = tableLatex;
-          } else if (analytic !== null) {
-            chart.latex = analytic.latex;
-          }
-        }
-        return chart;
+        if (!chart.ok) return chart;
+        result.svg = chart.svg;
+        result.text += "; " + chart.text;
       }
-
-      if (analytic !== null && !wantNumeric) {
-        return { ok: true, latex: analytic.latex, text: analytic.text };
-      }
-
-      return { ok: true, latex: tableLatex, text: tableText };
+      return result;
 
     } catch (error) {
       return { ok: false, reason: String((error && error.message) || error) };
@@ -2140,6 +2140,7 @@
           data: {
             expr: line.trim(),
             latex: result.latex || "",
+            table: result.table || "",
             text: result.text,
             svg: result.svg || "",
           },

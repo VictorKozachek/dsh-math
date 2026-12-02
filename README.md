@@ -135,9 +135,11 @@ plain text.
 exponentials for real roots, sines/cosines for the oscillatory case (so the
 damped pendulum/oscillator comes out as e^{−γx}(C₁cos ωx + C₂sin ωx)). The
 `solve`-style numeric table is still available with the `numeric` flag, and
-`plot` draws the solution (the formula is shown above the chart). Combine
-`numeric, plot` to get the numeric table **and** the chart at once. Nonlinear
-equations (e.g. `y'' = -sin(y)`) fall back to the numeric table.
+**The solution is always shown** when it is found. Flags only add to it:
+`numeric` adds the numeric table, `plot` adds the chart, and `numeric, plot`
+gives both (formula on top, table under it, chart at the bottom). Nonlinear
+equations (e.g. `y'' = -sin(y)`) have no closed form, so they show the numeric
+table instead.
 
 Forcing works for `F·sin(ωx)` and `F·cos(ωx)` added to a linear second-order
 equation: the steady-state particular solution is combined with the homogeneous

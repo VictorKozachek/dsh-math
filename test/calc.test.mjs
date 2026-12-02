@@ -218,7 +218,8 @@ test("ОДУ первого порядка", () => {
   // численная таблица — по флагу numeric
   const table = C.findCalc("#ode y' = y, y(0) = 1, x = 0..2, numeric", 0);
   assert.match(table.data.text, /y\(2\) = 7\.389/); // e^2
-  assert.match(table.data.latex, /\\begin\{array\}/);
+  assert.match(table.data.table, /\\begin\{array\}/);
+  assert.match(table.data.latex, /\\mathrm\{e\}\^\{x\}/); // функция остаётся
 });
 
 test("ОДУ второго порядка: гармонический осциллятор", () => {
@@ -260,9 +261,11 @@ test("аналитическое решение линейных ОДУ", () => 
 
   // numeric — по-прежнему таблица, нелинейное — тоже
   const numeric = C.findCalc("#ode y'' = -y, y(0) = 1, y'(0) = 0, x = 0..6.2832, numeric", 0);
-  assert.match(numeric.data.latex, /begin\{array\}/);
+  assert.match(numeric.data.table, /begin\{array\}/);
+  assert.match(numeric.data.latex, /\\cos/); // формула остаётся
   const pendulum = C.findCalc("#ode y'' = -sin(y), y(0) = 1, y'(0) = 0, x = 0..6.28", 0);
-  assert.match(pendulum.data.latex, /begin\{array\}/);
+  assert.match(pendulum.data.table, /begin\{array\}/);
+  assert.equal(pendulum.data.latex, ""); // аналитики нет
 });
 
 test("ОДУ можно рисовать графиком", () => {
@@ -298,7 +301,8 @@ test("численная таблица вместе с графиком", () =>
   const combined = C.findCalc("#ode y'' = -y, y(0) = 1, y'(0) = 0, x = 0..6.2832, numeric, plot", 0);
   assert.ok(combined);
   assert.ok(combined.data.svg.startsWith("<svg"));
-  assert.match(combined.data.latex, /\\begin\{array\}/);
+  assert.match(combined.data.table, /\\begin\{array\}/);
+  assert.match(combined.data.latex, /\\cos/); // функция + таблица + график
   assert.match(combined.data.text, /min = -1/);
 });
 

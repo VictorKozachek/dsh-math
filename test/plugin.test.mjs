@@ -110,30 +110,33 @@ test("бандл исполняется и регистрирует правил
   assert.equal(node.props["data-tex"], "\\ket{\\psi}");
 
   // Калькулятор: результат отрисован через KaTeX.
+  const byKey = (node, key) => node.children.find((child) => child && child.props && child.props.key === key);
+
   const plot = exports.__internals.UserCalc({
     node: { data: { expr: "= plot(x, x, 0, 1)", svg: "<svg></svg>", text: "min = 0, max = 1" } },
   });
-  assert.equal(plot.children[1], null);
-  assert.equal(plot.children[2].props.dangerouslySetInnerHTML.__html, "<svg></svg>");
+  assert.equal(byKey(plot, "svg").props.dangerouslySetInnerHTML.__html, "<svg></svg>");
 
-  // формула решения над графиком
+  // функция, таблица и график вместе
   const analytical = exports.__internals.UserCalc({
     node: {
       data: {
-        expr: "#ode y'' = -y, …, plot",
+        expr: "#ode y'' = -y, …, numeric, plot",
         svg: "<svg></svg>",
         latex: "y\\left(x\\right) = \\cos\\left(x\\right)",
+        table: "\\begin{array}{cc} x & y \\end{array}",
         text: "min = -1, max = 1",
       },
     },
   });
-  assert.match(analytical.children[1].props.dangerouslySetInnerHTML.__html, /class="katex"/);
-  assert.equal(analytical.children[2].props.dangerouslySetInnerHTML.__html, "<svg></svg>");
+  assert.match(byKey(analytical, "formula").props.dangerouslySetInnerHTML.__html, /class="katex"/);
+  assert.match(byKey(analytical, "table").props.dangerouslySetInnerHTML.__html, /class="katex"/);
+  assert.equal(byKey(analytical, "svg").props.dangerouslySetInnerHTML.__html, "<svg></svg>");
 
   const calc = exports.__internals.UserCalc({
     node: { data: { expr: "2 + 2", latex: "4", text: "4" } },
   });
-  const result = calc.children[2];
+  const result = byKey(calc, "formula");
   assert.match(result.props.dangerouslySetInnerHTML.__html, /class="katex"/);
   assert.equal(result.props["data-tex"], "4");
 });
