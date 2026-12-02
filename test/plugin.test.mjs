@@ -113,7 +113,22 @@ test("бандл исполняется и регистрирует правил
   const plot = exports.__internals.UserCalc({
     node: { data: { expr: "= plot(x, x, 0, 1)", svg: "<svg></svg>", text: "min = 0, max = 1" } },
   });
-  assert.equal(plot.children[1].props.dangerouslySetInnerHTML.__html, "<svg></svg>");
+  assert.equal(plot.children[1], null);
+  assert.equal(plot.children[2].props.dangerouslySetInnerHTML.__html, "<svg></svg>");
+
+  // формула решения над графиком
+  const analytical = exports.__internals.UserCalc({
+    node: {
+      data: {
+        expr: "#ode y'' = -y, …, plot",
+        svg: "<svg></svg>",
+        latex: "y\\left(x\\right) = \\cos\\left(x\\right)",
+        text: "min = -1, max = 1",
+      },
+    },
+  });
+  assert.match(analytical.children[1].props.dangerouslySetInnerHTML.__html, /class="katex"/);
+  assert.equal(analytical.children[2].props.dangerouslySetInnerHTML.__html, "<svg></svg>");
 
   const calc = exports.__internals.UserCalc({
     node: { data: { expr: "2 + 2", latex: "4", text: "4" } },

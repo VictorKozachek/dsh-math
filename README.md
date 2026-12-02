@@ -120,12 +120,21 @@ from the integrand. `#diff` defaults to `x`, `#eval` is just the value.
 | `#ode y'' = -y, y(0) = 1, y'(0) = 0, x = 0..6.28` | harmonic oscillator, y(π) = −1 |
 | `#ode y'' = -y - 0.2y', y(0) = 1, y'(0) = 0, x = 0..10` | damped oscillations |
 | `#ode y' = y, y(0) = 1, x = 0..2, plot` | the same solution as a chart |
+| `#ode y'' = -y - 0.2y', y(0) = 1, y'(0) = 0, x = 0..10` | **closed form**: y(x) = e⁻⁰·¹ˣ(cos 0.995x + 0.1005 sin 0.995x) |
 
 Syntax: the equation (`y'` or `y''`), initial conditions (`y(x0) = …`, and
 `y'(x0) = …` for the second order), and optionally the range `x = a..b`
 (defaults to `x0..x0+1`). Solved numerically by the classic 4th-order Runge–Kutta
 with 2000 steps; the result is a 5-point table. Wrong or incomplete input stays
 plain text.
+
+**Linear equations with constant coefficients are solved analytically.** For
+`y' = ay + b` and `y'' = ay + by' + c` the plugin returns the explicit evolution —
+exponentials for real roots, sines/cosines for the oscillatory case (so the
+damped pendulum/oscillator comes out as e^{−γx}(C₁cos ωx + C₂sin ωx)). The
+`solve`-style numeric table is still available with the `numeric` flag, and
+`plot` draws the solution (the formula is shown above the chart). Nonlinear
+equations (e.g. `y'' = -sin(y)`) fall back to the numeric table.
 
 ### Units and dimensional analysis
 

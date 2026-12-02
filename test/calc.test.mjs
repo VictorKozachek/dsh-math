@@ -209,26 +209,60 @@ test("битая постановка графика остаётся текст
 test("ОДУ первого порядка", () => {
   const growth = C.findCalc("#ode y' = y, y(0) = 1, x = 0..2", 0);
   assert.ok(growth);
-  assert.match(growth.data.text, /y\(2\) = 7\.389/); // e^2
-  assert.match(growth.data.latex, /\\begin\{array\}/);
+  assert.match(growth.data.latex, /\\mathrm\{e\}\^\{x\}/); // e^x
 
   const decay = C.findCalc("#ode y' = -y, y(0) = 1, x = 0..5", 0);
   assert.ok(decay);
-  assert.match(decay.data.text, /0\.006737/); // e^-5
+  assert.match(decay.data.latex, /\\mathrm\{e\}\^\{-x\}/);
+
+  // численная таблица — по флагу numeric
+  const table = C.findCalc("#ode y' = y, y(0) = 1, x = 0..2, numeric", 0);
+  assert.match(table.data.text, /y\(2\) = 7\.389/); // e^2
+  assert.match(table.data.latex, /\\begin\{array\}/);
 });
 
 test("ОДУ второго порядка: гармонический осциллятор", () => {
   const oscillator = C.findCalc("#ode y'' = -y, y(0) = 1, y'(0) = 0, x = 0..6.2832", 0);
   assert.ok(oscillator);
-  assert.match(oscillator.data.text, /y\(3\.1416\) = -1/); // y(pi) = -1
-  assert.match(oscillator.data.text, /y\(6\.2832\) = 0\.999/); // y(2pi) ≈ 1
+  assert.match(oscillator.data.latex, /\\cos/); // y = cos x
+
+  const table = C.findCalc("#ode y'' = -y, y(0) = 1, y'(0) = 0, x = 0..6.2832, numeric", 0);
+  assert.match(table.data.text, /y\(3\.1416\) = -1/); // y(pi) = -1
+  assert.match(table.data.text, /y\(6\.2832\) = 0\.999/); // y(2pi) ≈ 1
 });
 
 test("ОДУ с затуханием", () => {
   const damped = C.findCalc("#ode y'' = -y - 0.2y', y(0) = 1, y'(0) = 0, x = 0..10", 0);
   assert.ok(damped);
-  const values = damped.data.text.match(/y\([^)]*\) = (-?[\d.]+)/g);
+  assert.match(damped.data.latex, /\\mathrm\{e\}/);
+  assert.match(damped.data.latex, /\\sin/);
+
+  const table = C.findCalc("#ode y'' = -y - 0.2y', y(0) = 1, y'(0) = 0, x = 0..10, numeric", 0);
+  const values = table.data.text.match(/y\([^)]*\) = (-?[\d.]+)/g);
   assert.ok(values.length >= 5);
+});
+
+test("аналитическое решение линейных ОДУ", () => {
+  const oscillator = C.findCalc("#ode y'' = -y, y(0) = 1, y'(0) = 0, x = 0..6.2832", 0);
+  assert.ok(oscillator);
+  assert.match(oscillator.data.latex, /\\cos/);
+  assert.match(oscillator.data.latex, /y\\left\(x\\right\)/);
+
+  const damped = C.findCalc("#ode y'' = -y - 0.2y', y(0) = 1, y'(0) = 0, x = 0..10", 0);
+  assert.match(damped.data.latex, /\\mathrm\{e\}\^\{-0\.1x\}/);
+  assert.match(damped.data.latex, /\\sin/);
+
+  const growth = C.findCalc("#ode y' = y, y(0) = 1, x = 0..2", 0);
+  assert.match(growth.data.latex, /\\mathrm\{e\}\^\{x\}/);
+
+  const forced = C.findCalc("#ode y' = -0.5y + 2, y(0) = 0, x = 0..5", 0);
+  assert.match(forced.data.text, /\+ 4/);
+
+  // numeric — по-прежнему таблица, нелинейное — тоже
+  const numeric = C.findCalc("#ode y'' = -y, y(0) = 1, y'(0) = 0, x = 0..6.2832, numeric", 0);
+  assert.match(numeric.data.latex, /begin\{array\}/);
+  const pendulum = C.findCalc("#ode y'' = -sin(y), y(0) = 1, y'(0) = 0, x = 0..6.28", 0);
+  assert.match(pendulum.data.latex, /begin\{array\}/);
 });
 
 test("ОДУ можно рисовать графиком", () => {

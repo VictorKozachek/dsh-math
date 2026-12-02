@@ -1432,6 +1432,199 @@
 
   var NUMBER_LITERAL = "-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?";
 
+  // ------------------------------------------------- аналитическое решение ОДУ
+  function probe(fn, x, y) {
+    try {
+      return fn(x, y);
+    } catch (error) {
+      return NaN;
+    }
+  }
+
+  /** Линейность/постоянство правой части: y' = a·y + b. */
+  function detectLinearFirst(rhs, xName) {
+    var fn = function (x, y) {
+      var scope = {};
+      scope[xName] = x;
+      scope.y = y;
+      return evaluate(rhs, scope);
+    };
+    var b = fn(0, 0);
+    var a = fn(0, 1) - b;
+    if (!isFinite(a) || !isFinite(b)) return null;
+    var xs = [-2, 1.5, 3];
+    var ys = [-3, 0, 2, 4];
+    for (var i = 0; i < xs.length; i += 1) {
+      for (var j = 0; j < ys.length; j += 1) {
+        var predicted = a * ys[j] + b;
+        var actual = fn(xs[i], ys[j]);
+        if (!isFinite(actual) || Math.abs(actual - predicted) > 1e-9 * (1 + Math.abs(predicted))) return null;
+      }
+    }
+    return { a: a, b: b };
+  }
+
+  /** Линейность/постоянство правой части: y'' = a·y + b·y' + c. */
+  function detectLinearSecond(rhs, xName) {
+    var fn = function (x, y, yp) {
+      var scope = {};
+      scope[xName] = x;
+      scope.y = y;
+      scope.yp = yp;
+      return evaluate(rhs, scope);
+    };
+    var c = fn(0, 0, 0);
+    var a = fn(0, 1, 0) - c;
+    var b = fn(0, 0, 1) - c;
+    if (!isFinite(a) || !isFinite(b) || !isFinite(c)) return null;
+    var xs = [-1.5, 0.7, 2];
+    var ys = [-2, 0, 3];
+    var zs = [-3, 0, 2];
+    for (var i = 0; i < xs.length; i += 1) {
+      for (var j = 0; j < ys.length; j += 1) {
+        for (var k = 0; k < zs.length; k += 1) {
+          var predicted = a * ys[j] + b * zs[k] + c;
+          var actual = fn(xs[i], ys[j], zs[k]);
+          if (!isFinite(actual) || Math.abs(actual - predicted) > 1e-9 * (1 + Math.abs(predicted))) return null;
+        }
+      }
+    }
+    return { a: a, b: b, c: c };
+  }
+
+  /** Красивое число для формул. */
+  function texNumber(value) {
+    return formatNumber(Number(value.toPrecision(6)));
+  }
+
+  /** Коэффициент в формуле: 1 → ничего, −1 → «−», иначе число. */
+  function coeffTex(value) {
+    if (isZero(value - 1)) return "";
+    if (isZero(value + 1)) return "-";
+    return texNumber(value);
+  }
+
+  /** Эквивалентность нулю с допуском. */
+  function isZero(value, scale) {
+    return Math.abs(value) <= 1e-9 * (1 + Math.abs(scale || 0));
+  }
+
+  /** Множитель e^(s·(x − x0)) в LaTeX. */
+  function expTex(rate, x0, xName) {
+    var tau = isZero(x0) ? xName : xName + " - " + texNumber(x0);
+    if (isZero(rate)) return "";
+    var exponent;
+    if (isZero(rate - 1)) exponent = tau;
+    else if (isZero(rate + 1)) exponent = "-" + tau;
+    else if (isZero(x0)) exponent = texNumber(rate) + tau;
+    else exponent = texNumber(rate) + "\\left(" + tau + "\\right)";
+    return "\\mathrm{e}^{" + exponent + "}";
+  }
+
+  /**
+   * Явное решение линейного ОДУ с постоянными коэффициентами.
+   *
+   * @returns `{ latex, text }` либо `null`, если уравнение не из этого класса.
+   */
+  function buildAnalytic(linear, order, x0, y0, dy0, xName) {
+    var tau = xName + (isZero(x0) ? "" : " - " + texNumber(x0));
+
+    if (order === 1) {
+      var a = linear.a;
+      var b = linear.b;
+      if (isZero(a, Math.abs(b))) {
+        var line = y0 + b * (xName + " - " + texNumber(x0));
+        return {
+          latex: "y\\left(" + xName + "\\right) = " + texNumber(line),
+          text: "y = " + texNumber(line),
+        };
+      }
+      var particular = -b / a;
+      var amplitude = y0 - particular;
+      var body = isZero(amplitude) ? "" : coeffTex(amplitude) + expTex(a, x0, xName);
+      var latex = "y\\left(" + xName + "\\right) = " + (body === "" ? "" : body) +
+        (isZero(particular) ? "" : (body === "" ? "" : " + ") + texNumber(particular));
+      if (latex.indexOf("= ") === latex.length - 2) latex = "y\\left(" + xName + "\\right) = 0";
+      return {
+        latex: latex,
+        text: "y = " + texNumber(y0) + "·e^(" + texNumber(a) + "·(" + xName + " - " + texNumber(x0) + "))" +
+          (isZero(particular) ? "" : " + " + texNumber(particular)),
+      };
+    }
+
+    // Второй порядок: y'' = a·y + b·y' + c.
+    var A = linear.a;
+    var B = linear.b;
+    var C = linear.c;
+    if (isZero(C) === false) {
+      if (isZero(A, Math.abs(C))) return null;
+      var shift = -C / A;
+      y0 -= shift;
+    } else {
+      var shift2 = 0;
+    }
+    var disc = B * B + 4 * A;
+    var solution;
+
+    if (disc > 1e-12) {
+      var root1 = (B + Math.sqrt(disc)) / 2;
+      var root2 = (B - Math.sqrt(disc)) / 2;
+      if (Math.abs(root1 - root2) < 1e-9) {
+        var c2 = dy0 - root1 * y0;
+        solution = {
+          latex: "(\\left(" + texNumber(y0) + " + " + texNumber(c2) + "\\left(" + tau + "\\right)\\right)" +
+            expTex(root1, x0, xName) + ")",
+          text: "(" + texNumber(y0) + " + " + texNumber(c2) + "(" + xName + " - " + texNumber(x0) + "))·e^(" +
+            texNumber(root1) + "(" + xName + " - " + texNumber(x0) + "))",
+        };
+      } else {
+        var second = (dy0 - root1 * y0) / (root2 - root1);
+        var first = y0 - second;
+        var parts = [];
+        if (!isZero(first)) parts.push(texNumber(first) + expTex(root1, x0, xName));
+        if (!isZero(second)) parts.push(texNumber(second) + expTex(root2, x0, xName));
+        solution = {
+          latex: parts.length === 0 ? "0" : parts.join(" + "),
+          text: "y = " + texNumber(first) + "e^(" + texNumber(root1) + xName + ") + " +
+            texNumber(second) + "e^(" + texNumber(root2) + xName + ")",
+        };
+      }
+    } else if (disc < -1e-12) {
+      var beta = B / 2;
+      var omega = Math.sqrt(-disc) / 2;
+      var c1 = y0;
+      var c2omega = dy0 - beta * c1;
+      var c2 = c2omega / omega;
+      var trig = [];
+      var omegaFactor = isZero(omega - 1) ? "" : texNumber(omega);
+      if (!isZero(c1)) trig.push(coeffTex(c1) + "\\cos\\left(" + omegaFactor + tau + "\\right)");
+      if (!isZero(c2)) trig.push(coeffTex(c2) + "\\sin\\left(" + omegaFactor + tau + "\\right)");
+      var trigTex = trig.length === 0 ? "0" : trig.join(" + ");
+      var damp = expTex(beta, x0, xName);
+      var bodyTex = damp === "" ? trigTex : damp + "\\left(" + trigTex + "\\right)";
+      solution = {
+        latex: bodyTex,
+        text: "y = " + (damp === "" ? "" : "e^(" + texNumber(beta) + "x)·") + "(" +
+          (isZero(c1) ? "" : texNumber(c1) + "cos(" + texNumber(omega) + xName + ")") +
+          (isZero(c2) ? "" : (isZero(c1) ? "" : " + ") + texNumber(c2) + "sin(" + texNumber(omega) + xName + ")") + ")",
+      };
+    } else {
+      var root = B / 2;
+      var c2r = dy0 - root * y0;
+      solution = {
+        latex: "\\left(" + texNumber(y0) + " + " + texNumber(c2r) + "\\left(" + tau + "\\right)\\right)" +
+          expTex(root, x0, xName),
+        text: "(" + texNumber(y0) + " + " + texNumber(c2r) + "·(" + xName + " - " + texNumber(x0) + "))·e^(" +
+          texNumber(root) + xName + ")",
+      };
+    }
+
+    return {
+      latex: "y\\left(" + xName + "\\right) = " + solution.latex,
+      text: solution.text,
+    };
+  }
+
   /**
    * Посчитать ОДУ методом Рунге—Кутты 4-го порядка.
    *
@@ -1458,11 +1651,16 @@
       var from = null;
       var to = null;
       var wantPlot = false;
+      var wantNumeric = false;
 
       for (var i = 1; i < parts.length; i += 1) {
         var part = parts[i];
         if (/^\s*plot\s*$/i.test(part)) {
           wantPlot = true;
+          continue;
+        }
+        if (/^\s*numeric\s*$/i.test(part)) {
+          wantNumeric = true;
           continue;
         }
         var range = new RegExp("^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(" + NUMBER_LITERAL +
@@ -1506,6 +1704,11 @@
       }
       if (!(to > from)) throw new Error("#ode: конец диапазона должен быть больше начала");
 
+      var linear = order === 1
+        ? detectLinearFirst(rhs, xName)
+        : detectLinearSecond(rhs, xName);
+      var analytic = linear === null ? null : buildAnalytic(linear, order, x0, y0, order === 2 ? dy0 : void 0, xName);
+
       var steps = 2000;
       var h = (to - from) / steps;
       var state = order === 2 ? [y0, dy0] : [y0];
@@ -1547,13 +1750,19 @@
       if (samples.length < wanted) sample(to, state);
 
       if (wantPlot) {
-        return chartFromPoints(
+        var chart = chartFromPoints(
           samples.map(function (item) {
             return [item.x, item.y];
           }),
           from,
           to,
         );
+        if (chart.ok && analytic !== null) chart.latex = analytic.latex;
+        return chart;
+      }
+
+      if (analytic !== null && !wantNumeric) {
+        return { ok: true, latex: analytic.latex, text: analytic.text };
       }
 
       // Компактная таблица: x и y (для второго порядка ещё y').

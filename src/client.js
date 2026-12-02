@@ -179,10 +179,18 @@ window.__ModuleLoader__.load({
         const svg = typeof data.svg === "string" ? data.svg : "";
         if (svg !== "") {
           // График: подпись-выражение, SVG и краткая сводка (min/max).
+          const formula = M.render(katex, latex, {});
           return h(
             "span",
             { className: "dsh-katex-plot", style: { display: "block", margin: "8px 0" } },
             h("code", { key: "expr", style: CALC_EXPR_STYLE, title: "Expression: " + expr }, expr),
+            formula.ok && latex !== ""
+              ? h("span", {
+                key: "formula",
+                style: { display: "block", margin: "4px 0" },
+                dangerouslySetInnerHTML: { __html: formula.html },
+              })
+              : null,
             h("span", {
               key: "svg",
               style: { display: "block", marginTop: "4px", lineHeight: 0 },
