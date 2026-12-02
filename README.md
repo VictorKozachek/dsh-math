@@ -97,6 +97,20 @@ typeset with KaTeX. Nothing is sent to any service: it is local JavaScript.
 - a line that does not parse **stays plain text** — a typo never breaks the
   message, and ordinary equalities like `x = 2` are not touched.
 
+### Natural commands
+
+| You type | You get |
+|---|---|
+| `= x^2 - 4x + 3 = 0` | x = 1, 3 — **the equation is solved automatically** |
+| `#solve x^2 - 4x + 3 = 0` | x = 1, 3 |
+| `#diff x^3` | 3x² |
+| `#diff x^3, t` | derivative over `t` |
+| `#int sin(x), 0, pi` | 2 |
+| `#eval 2^10` | 1024 |
+
+In `#solve` the variable is detected from the equation; in `#int` it is detected
+from the integrand. `#diff` defaults to `x`, `#eval` is just the value.
+
 ## Assistant replies
 
 - a formula shown as red raw source (`.katex-error`) is re-rendered with the

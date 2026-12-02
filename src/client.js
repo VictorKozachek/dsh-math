@@ -182,7 +182,7 @@ window.__ModuleLoader__.load({
           "span",
           { "data-dsh-katex-calc": "", className: "dsh-katex-calc" },
           h("code", { key: "expr", style: CALC_EXPR_STYLE, title: "Expression: " + expr },
-            "= " + expr),
+            expr),
           h("span", { key: "arrow", style: { opacity: 0.55, margin: "0 5px" } }, "\u2192"),
           h("span", {
             key: "result",

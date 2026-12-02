@@ -222,8 +222,13 @@ test("правило регистрируется в uiConversation, ренде�
 
   const calc = byId("user-calc").match("= 2 + 2", 0);
   assert.equal(calc.id, "user-calc");
-  assert.equal(calc.data.expr, "2 + 2");
+  assert.equal(calc.data.expr, "= 2 + 2");
   assert.equal(calc.data.text, "4");
+
+  // уравнение и теги работают через то же правило
+  const equation = byId("user-calc").match("#solve x^2 - 4x + 3 = 0", 0);
+  assert.ok(equation);
+  assert.match(equation.data.text, /x = 1/);
   // обычное равенство не считается вычислением
   assert.equal(byId("user-calc").match("x = 2", 0), undefined);
 

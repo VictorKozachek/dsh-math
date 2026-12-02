@@ -88,7 +88,7 @@ test("строка-вычисление находится", () => {
   const candidate = C.findCalc("= 2 + 2", 0);
   assert.ok(candidate);
   assert.equal(candidate.id, "user-calc");
-  assert.equal(candidate.data.expr, "2 + 2");
+  assert.equal(candidate.data.expr, "= 2 + 2");
   assert.equal(candidate.data.text, "4");
   assert.equal(candidate.start, 0);
   assert.equal(candidate.end, 7);
@@ -100,6 +100,45 @@ test("вычисление ищется с начала строки", () => {
   assert.ok(candidate);
   assert.equal(candidate.data.text, "9");
   assert.equal(text.slice(candidate.start, candidate.end), "   = 3*3");
+});
+
+test("уравнение решается автоматически", () => {
+  const candidate = C.findCalc("= x^2 - 4x + 3 = 0", 0);
+  assert.ok(candidate);
+  assert.match(candidate.data.text, /x = 1/);
+  assert.match(candidate.data.text, /3/);
+
+  // без переменной — понятная ошибка, строка остаётся текстом
+  assert.equal(C.findCalc("= 2 + 2 = 4", 0), undefined);
+});
+
+test("теги #solve, #diff, #int, #eval", () => {
+  const solve = C.findCalc("#solve x^2 - 4x + 3 = 0", 0);
+  assert.ok(solve);
+  assert.match(solve.data.text, /x = 1/);
+
+  const diff = C.findCalc("#diff x^3", 0);
+  assert.ok(diff);
+  assert.match(diff.data.latex, /3/);
+
+  const diffVar = C.findCalc("#diff x^3, x", 0);
+  assert.ok(diffVar);
+  assert.match(diffVar.data.latex, /3/);
+
+  const integral = C.findCalc("#int sin(x), 0, pi", 0);
+  assert.ok(integral);
+  assert.equal(integral.data.text, "2");
+
+  const value = C.findCalc("#eval 2^10", 0);
+  assert.ok(value);
+  assert.equal(value.data.text, "1024");
+});
+
+test("неизвестные теги не трогаются", () => {
+  assert.equal(C.findCalc("#тег 2+2", 0), undefined);
+  assert.equal(C.findCalc("#foo 2+2", 0), undefined);
+  assert.equal(C.findCalc("#solve", 0), undefined);
+  assert.equal(C.findCalc("#int sin(x), 0", 0), undefined);
 });
 
 test("обычное равенство не считается вычислением", () => {
