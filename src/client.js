@@ -43,6 +43,8 @@ window.__ModuleLoader__.load({
 
     /** Логика из `src/pure.js` (в собранном файле уже лежит рядом). */
     const M = globalThis.DshMath;
+    /** Вычислительный движок из `src/calc.js`. */
+    const C = globalThis.DshCalc;
     /** KaTeX из собранного бандла; UMD-сборка кладёт его в `globalThis`. */
     const katex = globalThis.katex;
 
@@ -133,6 +135,47 @@ window.__ModuleLoader__.load({
 
       // Разбор повторяется только при смене текста: renderToString не бесплатный.
       return React.useMemo(() => formulaNode(tex, display), [tex, display]);
+    }
+
+    /** Моноширинное выражение калькулятора: приглушённое, рядом с результатом. */
+    const CALC_EXPR_STYLE = {
+      fontFamily: "ui-monospace,SFMono-Regular,Menlo,monospace",
+      fontSize: "0.92em",
+      opacity: 0.7,
+      marginRight: "2px",
+    };
+
+    /**
+     * Рендерер узла `conversation.user.text.node` для строки-вычисления:
+     * строка, начинающаяся с `=`, превращается в «выражение → результат».
+     *
+     * @param props - `{ node }`; `node.data` = `{ expr, latex, text }`.
+     * @returns Выражение и результат формулой.
+     */
+    function UserCalc({ node }) {
+      const data = (node && node.data) || {};
+      const expr = typeof data.expr === "string" ? data.expr : "";
+      const latex = typeof data.latex === "string" ? data.latex : "";
+
+      return React.useMemo(() => {
+        const rendered = M.render(katex, latex, {});
+        const html = rendered.ok ? rendered.html : M.escapeHtml(String(data.text || latex));
+        return h(
+          "span",
+          { "data-dsh-katex-calc": "", className: "dsh-katex-calc" },
+          h("code", { key: "expr", style: CALC_EXPR_STYLE, title: "Expression: " + expr },
+            "= " + expr),
+          h("span", { key: "arrow", style: { opacity: 0.55, margin: "0 5px" } }, "\u2192"),
+          h("span", {
+            key: "result",
+            "data-tex": latex,
+            className: "dsh-katex-copy",
+            title: "Click to copy the result (TeX)",
+            dangerouslySetInnerHTML: { __html: html },
+            onClick: () => copyText(latex),
+          }),
+        );
+      }, [expr, latex]);
     }
 
     /** Вставить стили плагина один раз. */
@@ -275,6 +318,23 @@ window.__ModuleLoader__.load({
         ),
       );
 
+      // Калькулятор: строка «= выражение» в сообщении пользователя.
+      if (C !== void 0) {
+        ctx.uiConversation.userText.register({
+          id: "user-calc",
+          order: M.ORDER + 5,
+          match(text, from) {
+            return C.findCalc(text, from);
+          },
+        });
+        ctx.slots.inject("conversation.user.text.node", () =>
+          ctx.slots.register(
+            { name: "conversation.user.text.node", key: "user-calc", priority: 100 },
+            UserCalc,
+          ),
+        );
+      }
+
       start();
       if (typeof ctx.on === "function") ctx.on("dispose", stop);
     }
@@ -285,6 +345,7 @@ window.__ModuleLoader__.load({
     // Внутренности для тестов; рантайм DSH их не читает.
     exports.__internals = {
       UserMath,
+      UserCalc,
       formulaNode,
       fixBroken,
       enhanceFormula,

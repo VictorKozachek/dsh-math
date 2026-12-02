@@ -108,6 +108,14 @@ test("бандл исполняется и регистрирует правил
   });
   assert.match(node.props.dangerouslySetInnerHTML.__html, /class="katex"/);
   assert.equal(node.props["data-tex"], "\\ket{\\psi}");
+
+  // Калькулятор: результат отрисован через KaTeX.
+  const calc = exports.__internals.UserCalc({
+    node: { data: { expr: "2 + 2", latex: "4", text: "4" } },
+  });
+  const result = calc.children[2];
+  assert.match(result.props.dangerouslySetInnerHTML.__html, /class="katex"/);
+  assert.equal(result.props["data-tex"], "4");
 });
 
 test("правило регистрируется в uiConversation, рендерер — в слот", () => {
@@ -155,18 +163,28 @@ test("правило регистрируется в uiConversation, ренде�
 
   exports.apply(ctx);
 
-  assert.equal(rules.length, 1);
-  assert.equal(rules[0].id, "user-math");
-  assert.equal(Number.isFinite(rules[0].order), true);
+  assert.equal(rules.length, 2);
+  const byId = (id) => rules.find((rule) => rule.id === id);
+  assert.ok(byId("user-math"));
+  assert.ok(byId("user-calc"));
+  assert.equal(Number.isFinite(byId("user-math").order), true);
 
-  const candidate = rules[0].match("формула $x^2$ тут", 0);
+  const candidate = byId("user-math").match("формула $x^2$ тут", 0);
   assert.equal(candidate.id, "user-math");
   assert.deepEqual(candidate.data, { tex: "x^2", display: false });
 
-  assert.equal(slots.length, 1);
-  assert.equal(slots[0].name, "conversation.user.text.node");
-  const registration = slots[0].callback();
-  assert.equal(registration.descriptor.key, "user-math");
-  assert.equal(registration.descriptor.priority, 100);
-  assert.equal(typeof registration.component, "function");
+  const calc = byId("user-calc").match("= 2 + 2", 0);
+  assert.equal(calc.id, "user-calc");
+  assert.equal(calc.data.expr, "2 + 2");
+  assert.equal(calc.data.text, "4");
+  // обычное равенство не считается вычислением
+  assert.equal(byId("user-calc").match("x = 2", 0), undefined);
+
+  assert.equal(slots.length, 2);
+  const keys = slots.map((slot) => slot.callback().descriptor.key).sort();
+  assert.deepEqual(keys, ["user-calc", "user-math"]);
+  const mathRegistration = slots.find((slot) => slot.callback().descriptor.key === "user-math");
+  assert.equal(mathRegistration.name, "conversation.user.text.node");
+  assert.equal(mathRegistration.callback().descriptor.priority, 100);
+  assert.equal(typeof mathRegistration.callback().component, "function");
 });

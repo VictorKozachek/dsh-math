@@ -70,6 +70,33 @@ derivative orders (`\dv[2]{f}{x}` → `\dfrac{d^2 f}{dx^2}`).
 
 mhchem is included: `\ce{H2O + CO2 -> H2CO3}`, `\pu{1.5 mol/L}`.
 
+## Calculator in your messages
+
+A line that starts with `=` is evaluated right in the bubble; the result is
+typeset with KaTeX. Nothing is sent to any service: it is local JavaScript.
+
+| You type | You get |
+|---|---|
+| `= 2 + 2` | 4 |
+| `= 2pi` | 6.283185307 |
+| `= sin(pi/2) + cos(0)` | 2 |
+| `= hbar` | 1.054572e-34 (SI, CODATA 2018) |
+| `= diff(x^3, x)` | 3x² (symbolic derivative) |
+| `= integrate(sin(x), x, 0, pi)` | 2 (numeric integral) |
+| `= solve(x^2 - 4x + 3, x)` | x = 1, 3 |
+| `= min(sin(x), x, 0, 2pi)` | −1 at x = 4.712 |
+
+- **functions**: `sin cos tan asin acos atan atan2 sinh cosh tanh exp ln log log10
+  log2 sqrt abs sign floor ceil round min max hypot`;
+- **constants** (SI): `pi tau e phi h hbar c kB NA R me mp eps0 mu0 G g`;
+- **operators**: `+ - * / ^ % !` with implicit multiplication — `2pi`, `2(3+4)`,
+  `3sin(x)`, and right-associative powers `2^3^2 = 512`;
+- **scientific operations**: symbolic `diff(expr, x)`; numeric
+  `integrate(expr, x, a, b)`, `solve(expr, x[, a, b])` (also written as
+  `solve(lhs = rhs, x)`), `min|max(expr, x, a, b)`;
+- a line that does not parse **stays plain text** — a typo never breaks the
+  message, and ordinary equalities like `x = 2` are not touched.
+
 ## Assistant replies
 
 - a formula shown as red raw source (`.katex-error`) is re-rendered with the
@@ -185,6 +212,38 @@ CI runs on GitHub Actions, Node 20/22/24 on Ubuntu and macOS
 - no equation numbering or references;
 - no `\ce` support in the shell itself: only formulas repaired by the plugin get
   it.
+
+## How it differs from `dsh-math-render`
+
+[`dsh-math-render`](https://github.com/huanglianqi/dsh-math-render) by
+huanglianqi also renders TeX in your own bubble (it uses the same documented
+seats) and adds a composer draft preview. `dsh-math` goes further where scientific
+writing actually needs it:
+
+| | `dsh-math-render` | `dsh-math` |
+|---|---|---|
+| formulas in your messages | yes | yes |
+| composer draft preview | yes | no (on the roadmap) |
+| physics macro pack (`\abs`, `\ket`, `\dv`, …) | no | **yes** |
+| mhchem `\ce{}` / `\pu{}` | no | **yes** |
+| repairs broken formulas in assistant replies | no (by design) | **yes** |
+| tidy `formula` badge instead of raw source | no | **yes** |
+| calculator `= expr` (symbolic + numeric) | no | **yes** |
+| click-to-copy TeX | — | **yes** |
+
+Do **not** install both: each registers a rule for the same
+`conversation.user.text.node` seat, and only one of them wins per formula span.
+
+## Roadmap
+
+Next steps for the "math desk in chat" idea:
+
+- `= plot(sin(x), x, 0, 10)` — inline SVG chart, no external renderer;
+- units and dimensional analysis: `= 5 eV -> J`, `= 1.2 nm -> m`;
+- matrix operations: `det`, `inv`, `eig` for small matrices;
+- statistics over a pasted table (mean, std, linear fit);
+- composer draft preview (parity with `dsh-math-render`);
+- export a formula as SVG/PNG for slides and papers.
 
 ## Uninstall
 

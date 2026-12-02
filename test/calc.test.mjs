@@ -1,0 +1,131 @@
+/**
+ * Тесты вычислительного движка: арифметика, макросы научных операций,
+ * символьная производная, численные интеграл/корни/экстремум и правило поиска.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+await import("../src/calc.js");
+const C = globalThis.DshCalc;
+
+test("арифметика и приоритеты", () => {
+  assert.equal(C.compute("2 + 2").text, "4");
+  assert.equal(C.compute("2 * 3^2").text, "18");
+  assert.equal(C.compute("2^3^2").text, "512"); // степень правоассоциативна
+  assert.equal(C.compute("-2^2").text, "-4"); // унарный минус слабее степени
+  assert.equal(C.compute("3!").text, "6");
+  assert.equal(C.compute("1 - 2 - 3").text, "-4"); // вычитание слева направо
+});
+
+test("неявное умножение", () => {
+  assert.equal(C.compute("2pi").text, "6.283185307");
+  assert.equal(C.compute("2(3 + 4)").text, "14");
+  assert.equal(C.compute("3sin(pi/2)").text, "3");
+});
+
+test("функции и постоянные", () => {
+  assert.equal(C.compute("sin(pi/2)").text, "1");
+  assert.equal(C.compute("ln(e)").text, "1");
+  assert.equal(C.compute("sqrt(16)").text, "4");
+  assert.equal(C.compute("log10(1000)").text, "3");
+  assert.equal(C.compute("max(2, 5)").text, "5");
+  assert.ok(C.compute("hbar").ok);
+  assert.equal(C.compute("hbar").text, "1.054572e-34");
+});
+
+test("символьная производная", () => {
+  const linear = C.compute("diff(x^2, x)");
+  assert.equal(linear.ok, true);
+  assert.match(linear.latex, /2x/);
+
+  const sine = C.compute("diff(sin(x), x)");
+  assert.equal(sine.ok, true);
+  assert.match(sine.latex, /cos/);
+
+  const product = C.compute("diff(x^3, x)");
+  assert.match(product.latex, /3/);
+  assert.match(product.latex, /x\^\{2\}/);
+});
+
+test("численный интеграл", () => {
+  assert.equal(C.compute("integrate(sin(x), x, 0, pi)").text, "2");
+  assert.ok(Math.abs(Number(C.compute("integrate(x, x, 0, 1)").text) - 0.5) < 1e-9);
+  // обратный порядок пределов меняет знак
+  assert.ok(Number(C.compute("integrate(x, x, 1, 0)").text) < 0);
+});
+
+test("корни уравнения", () => {
+  const quadratic = C.compute("solve(x^2 - 4x + 3, x)");
+  assert.equal(quadratic.ok, true);
+  assert.match(quadratic.text, /1/);
+  assert.match(quadratic.text, /3/);
+
+  // запись с «=» тоже понимается
+  const withEquals = C.compute("solve(x^2 - 4x + 3 = 0, x)");
+  assert.equal(withEquals.ok, true);
+
+  const none = C.compute("solve(x^2 + 1, x)");
+  assert.equal(none.ok, true);
+  assert.match(none.text, /нет корней/);
+});
+
+test("экстремум функции", () => {
+  const minimum = C.compute("min(sin(x), x, 0, 2pi)");
+  assert.equal(minimum.ok, true);
+  assert.match(minimum.text, /-1|−1/);
+  const maximum = C.compute("max(sin(x), x, 0, 2pi)");
+  assert.match(maximum.text, /1/);
+});
+
+test("ошибки не роняют вычисление", () => {
+  assert.equal(C.compute("2 +").ok, false);
+  assert.equal(C.compute("sin(").ok, false);
+  assert.equal(C.compute("foo(2)").ok, false);
+  assert.equal(C.compute("1/0").text, "Infinity");
+});
+
+test("строка-вычисление находится", () => {
+  const candidate = C.findCalc("= 2 + 2", 0);
+  assert.ok(candidate);
+  assert.equal(candidate.id, "user-calc");
+  assert.equal(candidate.data.expr, "2 + 2");
+  assert.equal(candidate.data.text, "4");
+  assert.equal(candidate.start, 0);
+  assert.equal(candidate.end, 7);
+});
+
+test("вычисление ищется с начала строки", () => {
+  const text = "текст\n   = 3*3\nещё текст";
+  const candidate = C.findCalc(text, 0);
+  assert.ok(candidate);
+  assert.equal(candidate.data.text, "9");
+  assert.equal(text.slice(candidate.start, candidate.end), "   = 3*3");
+});
+
+test("обычное равенство не считается вычислением", () => {
+  assert.equal(C.findCalc("x = 2", 0), undefined);
+  assert.equal(C.findCalc("== 2", 0), undefined);
+  assert.equal(C.findCalc("2 = 2", 0), undefined);
+});
+
+test("неразборное выражение остаётся текстом", () => {
+  assert.equal(C.findCalc("= 2 +", 0), undefined);
+  assert.equal(C.findCalc("= foo(2)", 0), undefined);
+});
+
+test("несколько вычислений подряд", () => {
+  const text = "= 1+1\n= 2+2";
+  const first = C.findCalc(text, 0);
+  assert.equal(first.data.text, "2");
+  const second = C.findCalc(text, first.end);
+  assert.ok(second);
+  assert.equal(second.data.text, "4");
+  assert.equal(C.findCalc(text, second.end), undefined);
+});
+
+test("результат пригоден для KaTeX", () => {
+  const diff = C.compute("diff(x^2, x)");
+  assert.match(diff.latex, /^[\\a-zA-Z0-9^{}() +\-*.,=]+$/);
+  const roots = C.compute("solve(x^2 - 4x + 3, x)");
+  assert.match(roots.latex, /^x = /);
+});

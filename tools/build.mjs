@@ -42,6 +42,7 @@ function stripSourceMaps(code) {
 const katex = stripSourceMaps(read("node_modules/katex/dist/katex.min.js"));
 const mhchem = stripSourceMaps(read("node_modules/katex/dist/contrib/mhchem.min.js"));
 const pure = read("src/pure.js");
+const calc = read("src/calc.js");
 const client = read("src/client.js");
 
 const version = JSON.parse(read("node_modules/katex/package.json")).version;
@@ -66,6 +67,8 @@ ${katex}
 ${mhchem}
 /* ---- чистая логика плагина ---- */
 ${pure}
+/* ---- вычислительный движок ---- */
+${calc}
 /* ---- браузерная половина плагина ---- */
 ${client}
 })();
