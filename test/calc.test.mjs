@@ -158,6 +158,26 @@ test("вырожденные и неподходящие матрицы оста
   assert.equal(C.findCalc("= eig([[0,-1],[1,0]])", 0), undefined);
 });
 
+test("статистика по данным", () => {
+  assert.equal(C.compute("mean([1,2,3,4])").text, "2.5");
+  assert.equal(C.compute("median([1,2,3,4])").text, "2.5");
+  assert.equal(C.compute("sum([1,2,3,4])").text, "10");
+  assert.equal(C.compute("var([1,2,3,4])").text, "1.25");
+  assert.match(C.compute("std([1,2,3,4])").text, /1\.118/);
+
+  const fit = C.compute("linfit([1,2,3], [2.1,3.9,6.1])");
+  assert.match(fit.text, /2x/);
+  assert.match(fit.text, /r²/);
+  assert.match(fit.latex, /r\^2/);
+
+  const corr = C.compute("corr([1,2,3], [2.1,3.9,6.1])");
+  assert.match(corr.text, /0\.998/);
+
+  // ошибки не ломают сообщение
+  assert.equal(C.findCalc("= mean([])", 0), undefined);
+  assert.equal(C.findCalc("= linfit([1,1], [2,3])", 0), undefined);
+});
+
 test("единицы и конверсии", () => {
   const joules = C.findCalc("= 5 eV -> J", 0);
   assert.ok(joules);

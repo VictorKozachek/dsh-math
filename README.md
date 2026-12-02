@@ -188,6 +188,20 @@ Matrices are written `[[a, b], [c, d]]`, vectors `[a, b]`. `det`, `inv`, `trace`
 and `transpose` work for square matrices; `eig` supports 2×2. A singular matrix
 or complex eigenvalues leave the line as plain text instead of printing nonsense.
 
+### Statistics
+
+| You type | You get |
+|---|---|
+| `= mean([1,2,3,4])` | 2.5 |
+| `= median([1,2,3,4])` | 2.5 |
+| `= std([1,2,3,4])` | 1.118033989 |
+| `= var([1,2,3,4])` | 1.25 |
+| `= sum([1,2,3,4])` | 10 |
+| `= linfit([1,2,3], [2.1,3.9,6.1])` | y = 2x + 0.0333, r² = 0.9967 |
+| `= corr([1,2,3], [2.1,3.9,6.1])` | 0.9983 |
+
+Data is written as a vector `[1,2,3]`; `linfit` returns slope, intercept and R².
+
 ## Assistant replies
 
 - a formula shown as red raw source (`.katex-error`) is re-rendered with the
