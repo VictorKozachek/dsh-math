@@ -3,6 +3,15 @@
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [SemVer](https://semver.org/lang/ru/).
 
+## [0.14.1] — 2026-12-02
+
+### Добавлено
+
+- Демонстрация `examples/hamiltonian.html` и скриншот `examples/hamiltonian.png`:
+  гамильтониан (2.1), двухподрешёточная версия, собственные функции с `\ket`
+  и пакет макросов, отрисованные движком плагина; генератор —
+  `tools/render-example.mjs`.
+
 ## [0.14.0] — 2026-12-02
 
 ### Добавлено
