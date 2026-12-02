@@ -126,6 +126,33 @@ Syntax: the equation (`y'` or `y''`), initial conditions (`y(x0) = …`, and
 with 2000 steps; the result is a 5-point table. Wrong or incomplete input stays
 plain text.
 
+### Units and dimensional analysis
+
+| You type | You get |
+|---|---|
+| `= 5 eV -> J` | 8.01088e-19 J |
+| `= 1.2 nm -> m` | 1.2e-9 m |
+| `= h*c/(500 nm) -> eV` | 2.47968 eV |
+| `= kB*300 K -> meV` | 25.852 meV |
+| `= 2.5 kg*9.81 m/s^2 -> N` | 24.525 N |
+
+SI units and their decimal multiples are known (m, nm, Å, s, kg, K, mol, Hz, J,
+eV, N, Pa, bar, W, A, V, T, L, rad, deg, …); physical constants carry their
+dimensions, so `h*c/(500 nm)` is an energy. `to` works as an alias of `->`.
+A dimension mismatch (`= 5 eV -> m`) leaves the line as plain text.
+
+### Inline plots
+
+| You type | You get |
+|---|---|
+| `= plot(sin(x), x, 0, 6.2832)` | an SVG chart with min/max |
+| `= plot(1/x, x, -1, 1)` | the hyperbola, with the gap at 0 cut |
+| `#plot x^2, -1, 1` | a parabola |
+
+The chart is generated locally as SVG (no canvas, no network) and drawn right in
+the bubble: axes, light grid, zero lines, min/max labels. Discontinuities split
+the curve instead of drawing a vertical line.
+
 ## Assistant replies
 
 - a formula shown as red raw source (`.katex-error`) is re-rendered with the
@@ -267,8 +294,6 @@ Do **not** install both: each registers a rule for the same
 
 Next steps for the "math desk in chat" idea:
 
-- `= plot(sin(x), x, 0, 10)` — inline SVG chart, no external renderer;
-- units and dimensional analysis: `= 5 eV -> J`, `= 1.2 nm -> m`;
 - matrix operations: `det`, `inv`, `eig` for small matrices;
 - statistics over a pasted table (mean, std, linear fit);
 - composer draft preview (parity with `dsh-math-render`);

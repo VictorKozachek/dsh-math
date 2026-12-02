@@ -176,6 +176,23 @@ window.__ModuleLoader__.load({
       const latex = typeof data.latex === "string" ? data.latex : "";
 
       return React.useMemo(() => {
+        const svg = typeof data.svg === "string" ? data.svg : "";
+        if (svg !== "") {
+          // График: подпись-выражение, SVG и краткая сводка (min/max).
+          return h(
+            "span",
+            { className: "dsh-katex-plot", style: { display: "block", margin: "8px 0" } },
+            h("code", { key: "expr", style: CALC_EXPR_STYLE, title: "Expression: " + expr }, expr),
+            h("span", {
+              key: "svg",
+              style: { display: "block", marginTop: "4px", lineHeight: 0 },
+              dangerouslySetInnerHTML: { __html: svg },
+            }),
+            h("span", { key: "note", style: { display: "block", fontSize: "0.85em", opacity: 0.7 } },
+              data.text || ""),
+          );
+        }
+
         const rendered = M.render(katex, latex, {});
         const html = rendered.ok ? rendered.html : M.escapeHtml(String(data.text || latex));
         return h(
@@ -193,7 +210,7 @@ window.__ModuleLoader__.load({
             onClick: () => copyText(latex),
           }),
         );
-      }, [expr, latex]);
+      }, [expr, latex, data.svg, data.text]);
     }
 
     /** Вставить стили плагина один раз. */

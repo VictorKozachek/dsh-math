@@ -110,6 +110,11 @@ test("бандл исполняется и регистрирует правил
   assert.equal(node.props["data-tex"], "\\ket{\\psi}");
 
   // Калькулятор: результат отрисован через KaTeX.
+  const plot = exports.__internals.UserCalc({
+    node: { data: { expr: "= plot(x, x, 0, 1)", svg: "<svg></svg>", text: "min = 0, max = 1" } },
+  });
+  assert.equal(plot.children[1].props.dangerouslySetInnerHTML.__html, "<svg></svg>");
+
   const calc = exports.__internals.UserCalc({
     node: { data: { expr: "2 + 2", latex: "4", text: "4" } },
   });

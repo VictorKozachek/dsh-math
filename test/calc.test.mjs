@@ -134,6 +134,54 @@ test("теги #solve, #diff, #int, #eval", () => {
   assert.equal(value.data.text, "1024");
 });
 
+test("единицы и конверсии", () => {
+  const joules = C.findCalc("= 5 eV -> J", 0);
+  assert.ok(joules);
+  assert.match(joules.data.text, /8\.01/);
+  assert.match(joules.data.text, / J$/);
+
+  const length = C.findCalc("= 1.2 nm -> m", 0);
+  assert.ok(length);
+  assert.match(length.data.text, /1\.2/);
+
+  const photon = C.findCalc("= h*c/(500 nm) -> eV", 0);
+  assert.ok(photon);
+  assert.match(photon.data.text, /2\.47/);
+
+  const thermal = C.findCalc("#eval kB*300 K -> meV", 0);
+  assert.ok(thermal);
+  assert.match(thermal.data.text, /25\.8/);
+
+  const force = C.findCalc("= 2.5 kg*9.81 m/s^2 -> N", 0);
+  assert.ok(force);
+  assert.match(force.data.text, /24\.5/);
+});
+
+test("несовместимые размерности остаются текстом", () => {
+  assert.equal(C.findCalc("= 5 eV -> m", 0), undefined);
+  assert.equal(C.findCalc("= 3 m + 2 s", 0), undefined);
+  assert.equal(C.findCalc("= sin(2 m)", 0), undefined);
+});
+
+test("инлайн-график", () => {
+  const sine = C.findCalc("= plot(sin(x), x, 0, 6.2832)", 0);
+  assert.ok(sine);
+  assert.ok(sine.data.svg.startsWith("<svg"));
+  assert.match(sine.data.svg, /<path/);
+  assert.match(sine.data.text, /min = -1/);
+  assert.match(sine.data.text, /max = 1/);
+
+  const parabola = C.findCalc("#plot x^2, -1, 1", 0);
+  assert.ok(parabola);
+  assert.match(parabola.data.text, /max = 1/);
+  assert.match(parabola.data.text, /min = 0/);
+});
+
+test("битая постановка графика остаётся текстом", () => {
+  assert.equal(C.findCalc("= plot(sin, 0, 1)", 0), undefined);
+  assert.equal(C.findCalc("= plot(sin(x), 1, 1)", 0), undefined);
+});
+
 test("ОДУ первого порядка", () => {
   const growth = C.findCalc("#ode y' = y, y(0) = 1, x = 0..2", 0);
   assert.ok(growth);
