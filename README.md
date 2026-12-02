@@ -191,6 +191,12 @@ Matrices are written `[[a, b], [c, d]]`, vectors `[a, b]`. `det`, `inv`, `trace`
 and `transpose` work for square matrices; `eig` supports 2×2. A singular matrix
 or complex eigenvalues leave the line as plain text instead of printing nonsense.
 
+### Composer preview
+
+While you type, a strip above the input renders the formula you are writing
+(`$...$`, `\(...\)`) or the result of a `= …` calculation, before you send the
+message. With no math in the draft the strip does not exist at all.
+
 ### Statistics
 
 | You type | You get |

@@ -255,9 +255,14 @@ test("правило регистрируется в uiConversation, ренде�
   // обычное равенство не считается вычислением
   assert.equal(byId("user-calc").match("x = 2", 0), undefined);
 
-  assert.equal(slots.length, 2);
-  const keys = slots.map((slot) => slot.callback().descriptor.key).sort();
+  assert.equal(slots.length, 3);
+  const nodeSlots = slots.filter((slot) => slot.callback().descriptor.name === "conversation.user.text.node");
+  const keys = nodeSlots.map((slot) => slot.callback().descriptor.key).sort();
   assert.deepEqual(keys, ["user-calc", "user-math"]);
+  const dock = slots.find((slot) => slot.callback().descriptor.name === "conversation.input.dock");
+  assert.equal(dock.callback().descriptor.id, "math-preview");
+  assert.equal(dock.callback().descriptor.order, 5);
+  assert.equal(typeof dock.callback().component, "function");
   const mathRegistration = slots.find((slot) => slot.callback().descriptor.key === "user-math");
   assert.equal(mathRegistration.name, "conversation.user.text.node");
   assert.equal(mathRegistration.callback().descriptor.priority, 100);
