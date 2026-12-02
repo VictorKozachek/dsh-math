@@ -204,8 +204,10 @@ window.__ModuleLoader__.load({
         if (svg !== "") {
           parts.push(h("span", {
             key: "svg",
-            style: { display: "block", marginTop: "4px", lineHeight: 0 },
+            title: "Click to download the chart (SVG)",
+            style: { display: "block", marginTop: "4px", lineHeight: 0, cursor: "pointer" },
             dangerouslySetInnerHTML: { __html: svg },
+            onClick: () => downloadSvg(svg, "plot.svg"),
           }));
         }
         if (data.text) {
