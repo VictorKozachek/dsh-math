@@ -207,6 +207,20 @@ test("ОДУ с затуханием", () => {
   assert.ok(values.length >= 5);
 });
 
+test("ОДУ можно рисовать графиком", () => {
+  const growth = C.findCalc("#ode y' = y, y(0) = 1, x = 0..2, plot", 0);
+  assert.ok(growth);
+  assert.ok(growth.data.svg.startsWith("<svg"));
+  assert.match(growth.data.svg, /<path/);
+  assert.match(growth.data.text, /min = 1/);
+  assert.match(growth.data.text, /max = 7\.389/);
+
+  const oscillator = C.findCalc("#ode y'' = -y, y(0) = 1, y'(0) = 0, x = 0..6.2832, plot", 0);
+  assert.ok(oscillator);
+  assert.ok(oscillator.data.svg.length > 0);
+  assert.match(oscillator.data.text, /min = -1/);
+});
+
 test("ОДУ: неправильные условия остаются текстом", () => {
   assert.equal(C.findCalc("#ode y' = y", 0), undefined);
   assert.equal(C.findCalc("#ode y'' = -y, y(0) = 1, x = 0..5", 0), undefined); // нет y'(0)

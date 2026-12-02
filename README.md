@@ -119,6 +119,7 @@ from the integrand. `#diff` defaults to `x`, `#eval` is just the value.
 | `#ode y' = -y, y(0) = 1, x = 0..5` | decay down to 0.00674 |
 | `#ode y'' = -y, y(0) = 1, y'(0) = 0, x = 0..6.28` | harmonic oscillator, y(π) = −1 |
 | `#ode y'' = -y - 0.2y', y(0) = 1, y'(0) = 0, x = 0..10` | damped oscillations |
+| `#ode y' = y, y(0) = 1, x = 0..2, plot` | the same solution as a chart |
 
 Syntax: the equation (`y'` or `y''`), initial conditions (`y(x0) = …`, and
 `y'(x0) = …` for the second order), and optionally the range `x = a..b`
