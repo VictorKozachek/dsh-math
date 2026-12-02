@@ -279,6 +279,14 @@ test("ОДУ можно рисовать графиком", () => {
   assert.match(oscillator.data.text, /min = -1/);
 });
 
+test("численная таблица вместе с графиком", () => {
+  const combined = C.findCalc("#ode y'' = -y, y(0) = 1, y'(0) = 0, x = 0..6.2832, numeric, plot", 0);
+  assert.ok(combined);
+  assert.ok(combined.data.svg.startsWith("<svg"));
+  assert.match(combined.data.latex, /\\begin\{array\}/);
+  assert.match(combined.data.text, /min = -1/);
+});
+
 test("ОДУ: неправильные условия остаются текстом", () => {
   assert.equal(C.findCalc("#ode y' = y", 0), undefined);
   assert.equal(C.findCalc("#ode y'' = -y, y(0) = 1, x = 0..5", 0), undefined); // нет y'(0)

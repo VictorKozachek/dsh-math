@@ -1,6 +1,6 @@
 {
   "name": "@vkozachek/dsh-math",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Формулы в чате DeepSeek Harness: рендер LaTeX в сообщениях пользователя, пакет физических макросов, mhchem и аккуратные ошибки формул",
   "type": "module",
   "main": "lib/index.js",

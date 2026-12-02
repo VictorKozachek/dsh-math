@@ -1749,23 +1749,8 @@
       }
       if (samples.length < wanted) sample(to, state);
 
-      if (wantPlot) {
-        var chart = chartFromPoints(
-          samples.map(function (item) {
-            return [item.x, item.y];
-          }),
-          from,
-          to,
-        );
-        if (chart.ok && analytic !== null) chart.latex = analytic.latex;
-        return chart;
-      }
-
-      if (analytic !== null && !wantNumeric) {
-        return { ok: true, latex: analytic.latex, text: analytic.text };
-      }
-
-      // Компактная таблица: x и y (для второго порядка ещё y').
+      // Таблица строится всегда: она нужна и как самостоятельный результат,
+      // и как подпись под графиком при `numeric, plot`.
       var cols = "c|" + new Array(samples.length).join("c");
       var xs = samples.map(function (item) { return formatNumber(Number(item.x.toPrecision(4))); });
       var ys = samples.map(function (item) { return formatNumber(Number(item.y.toPrecision(6))); });
@@ -1775,13 +1760,36 @@
         var ds = samples.map(function (item) { return formatNumber(Number(item.dy.toPrecision(6))); });
         rows.push("y' & " + ds.join(" & "));
       }
-      var latex = "\\begin{array}{" + cols + "} " + rows.join(" \\\\ ") + " \\end{array}";
-
-      var text = samples.map(function (item) {
+      var tableLatex = "\\begin{array}{" + cols + "} " + rows.join(" \\\\ ") + " \\end{array}";
+      var tableText = samples.map(function (item) {
         return "y(" + formatNumber(item.x) + ") = " + formatNumber(item.y);
       }).join(", ");
 
-      return { ok: true, latex: latex, text: text };
+      if (wantPlot) {
+        var chart = chartFromPoints(
+          samples.map(function (item) {
+            return [item.x, item.y];
+          }),
+          from,
+          to,
+        );
+        if (chart.ok) {
+          if (wantNumeric) {
+            // Таблица + график: формула-таблица рисуется над кривой.
+            chart.latex = tableLatex;
+          } else if (analytic !== null) {
+            chart.latex = analytic.latex;
+          }
+        }
+        return chart;
+      }
+
+      if (analytic !== null && !wantNumeric) {
+        return { ok: true, latex: analytic.latex, text: analytic.text };
+      }
+
+      return { ok: true, latex: tableLatex, text: tableText };
+
     } catch (error) {
       return { ok: false, reason: String((error && error.message) || error) };
     }
