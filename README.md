@@ -74,6 +74,9 @@ mhchem is included: `\ce{H2O + CO2 -> H2CO3}`, `\pu{1.5 mol/L}`.
 
 A line that starts with `=` is evaluated right in the bubble; the result is
 typeset with KaTeX. Nothing is sent to any service: it is local JavaScript.
+A line that starts with a known calculator function is evaluated too, even
+without `=`: `linfit([1,2,3], [2.1,3.9,6.1])`, `det([[1,2],[3,4]])`,
+`diff(x^3, x)`, `solve(x^2 - 4x + 3 = 0)`. Prose stays prose.
 
 | You type | You get |
 |---|---|

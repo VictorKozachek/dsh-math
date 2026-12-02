@@ -158,6 +158,20 @@ test("вырожденные и неподходящие матрицы оста
   assert.equal(C.findCalc("= eig([[0,-1],[1,0]])", 0), undefined);
 });
 
+test("естественный ввод без знака =", () => {
+  const fit = C.findCalc("linfit([1,2,3], [2.1,3.9,6.1])", 0);
+  assert.ok(fit);
+  assert.match(fit.data.text, /2x/);
+  assert.match(fit.data.text, /r²/);
+
+  assert.equal(C.findCalc("det([[1,2],[3,4]])", 0).data.text, "-2");
+  assert.equal(C.findCalc("mean([1,2,3,4])", 0).data.text, "2.5");
+
+  // проза и неизвестные функции не трогаются
+  assert.equal(C.findCalc("sin(x) + 1", 0), undefined);
+  assert.equal(C.findCalc("обычный текст", 0), undefined);
+});
+
 test("статистика по данным", () => {
   assert.equal(C.compute("mean([1,2,3,4])").text, "2.5");
   assert.equal(C.compute("median([1,2,3,4])").text, "2.5");
