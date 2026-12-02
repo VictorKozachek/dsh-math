@@ -1464,37 +1464,14 @@
     return { a: a, b: b };
   }
 
-  /** Линейность/постоянство правой части: y'' = a·y + b·y' + c. */
-  function detectLinearSecond(rhs, xName) {
-    var fn = function (x, y, yp) {
-      var scope = {};
-      scope[xName] = x;
-      scope.y = y;
-      scope.yp = yp;
-      return evaluate(rhs, scope);
-    };
-    var c = fn(0, 0, 0);
-    var a = fn(0, 1, 0) - c;
-    var b = fn(0, 0, 1) - c;
-    if (!isFinite(a) || !isFinite(b) || !isFinite(c)) return null;
-    var xs = [-1.5, 0.7, 2];
-    var ys = [-2, 0, 3];
-    var zs = [-3, 0, 2];
-    for (var i = 0; i < xs.length; i += 1) {
-      for (var j = 0; j < ys.length; j += 1) {
-        for (var k = 0; k < zs.length; k += 1) {
-          var predicted = a * ys[j] + b * zs[k] + c;
-          var actual = fn(xs[i], ys[j], zs[k]);
-          if (!isFinite(actual) || Math.abs(actual - predicted) > 1e-9 * (1 + Math.abs(predicted))) return null;
-        }
-      }
-    }
-    return { a: a, b: b, c: c };
-  }
-
   /** Красивое число для формул. */
   function texNumber(value) {
     return formatNumber(Number(value.toPrecision(6)));
+  }
+
+  /** Эквивалентность нулю с допуском. */
+  function isZero(value, scale) {
+    return Math.abs(value) <= 1e-9 * (1 + Math.abs(scale || 0));
   }
 
   /** Коэффициент в формуле: 1 → ничего, −1 → «−», иначе число. */
@@ -1502,11 +1479,6 @@
     if (isZero(value - 1)) return "";
     if (isZero(value + 1)) return "-";
     return texNumber(value);
-  }
-
-  /** Эквивалентность нулю с допуском. */
-  function isZero(value, scale) {
-    return Math.abs(value) <= 1e-9 * (1 + Math.abs(scale || 0));
   }
 
   /** Множитель e^(s·(x − x0)) в LaTeX. */
@@ -1521,10 +1493,131 @@
     return "\\mathrm{e}^{" + exponent + "}";
   }
 
+  /** Разложить сумму/разность на слагаемые со знаками. */
+  function flattenTerms(node, sign, out) {
+    if (node.type === "bin" && node.op === "+") {
+      flattenTerms(node.l, sign, out);
+      flattenTerms(node.r, sign, out);
+    } else if (node.type === "bin" && node.op === "-") {
+      flattenTerms(node.l, sign, out);
+      flattenTerms(node.r, -sign, out);
+    } else {
+      out.push({ sign: sign, node: node });
+    }
+    return out;
+  }
+
+  /** Аргумент вида ω·x (линейный, без свободного члена). */
+  function parseLinearArg(arg, xName) {
+    var vars = collectVars(arg);
+    if (vars.length !== 1 || vars[0] !== xName) return null;
+    var zero = {};
+    zero[xName] = 0;
+    var one = {};
+    one[xName] = 1;
+    var atZero = evaluate(arg, zero);
+    if (!isFinite(atZero) || Math.abs(atZero) > 1e-9) return null;
+    var omega = evaluate(arg, one);
+    if (!isFinite(omega) || Math.abs(omega) < 1e-12) return null;
+    return omega;
+  }
+
+  /** Слагаемое вида F·sin(ωx) или F·cos(ωx). */
+  function parseTrigTerm(node, xName) {
+    var coeff = 1;
+    var trig = node;
+    if (node.type === "bin" && node.op === "*") {
+      if (collectVars(node.l).indexOf(xName) === -1) {
+        coeff = evaluate(node.l, {});
+        trig = node.r;
+      } else {
+        coeff = evaluate(node.r, {});
+        trig = node.l;
+      }
+    }
+    if (trig.type !== "call" || (trig.name !== "sin" && trig.name !== "cos")) return null;
+    var omega = parseLinearArg(trig.args[0], xName);
+    if (omega === null || !isFinite(coeff)) return null;
+    return { kind: trig.name, F: coeff, omega: omega };
+  }
+
   /**
-   * Явное решение линейного ОДУ с постоянными коэффициентами.
+   * Разобрать правую часть: y'' = a·y + b·y' + c + F·sin(ωx).
    *
-   * @returns `{ latex, text }` либо `null`, если уравнение не из этого класса.
+   * @returns `{ a, b, c, force }` либо `null`, если класс не распознан.
+   */
+  function analyzeSecond(rhs, xName) {
+    var terms = flattenTerms(rhs, 1, []);
+    var a = 0;
+    var b = 0;
+    var c = 0;
+    var force = null;
+
+    for (var i = 0; i < terms.length; i += 1) {
+      var item = terms[i];
+      var vars = collectVars(item.node);
+      var hasY = vars.indexOf("y") !== -1;
+      var hasYP = vars.indexOf("yp") !== -1;
+      var hasX = vars.indexOf(xName) !== -1;
+
+      if (hasY && hasYP) return null;
+
+      if (hasY || hasYP) {
+        if (hasX) return null;
+        var origin = {};
+        origin[xName] = 0;
+        origin.y = 0;
+        origin.yp = 0;
+        var atOrigin = evaluate(item.node, origin);
+        if (!isFinite(atOrigin) || Math.abs(atOrigin) > 1e-9) return null;
+        var atY = evaluate(item.node, { x: 0, y: 1, yp: 0 });
+        var atYP = evaluate(item.node, { x: 0, y: 0, yp: 1 });
+        var twiceY = evaluate(item.node, { x: 0, y: 2, yp: 0 });
+        var twiceYP = evaluate(item.node, { x: 0, y: 0, yp: 2 });
+        if (!isFinite(atY) || !isFinite(atYP)) return null;
+        if (Math.abs(twiceY - 2 * atY) > 1e-9 * (1 + Math.abs(2 * atY))) return null;
+        if (Math.abs(twiceYP - 2 * atYP) > 1e-9 * (1 + Math.abs(2 * atYP))) return null;
+        if (hasY) a += item.sign * atY;
+        else b += item.sign * atYP;
+        continue;
+      }
+
+      if (!hasX) {
+        c += item.sign * evaluate(item.node, {});
+        continue;
+      }
+
+      var parsed = parseTrigTerm(item.node, xName);
+      if (parsed === null || force !== null) return null;
+      parsed.F *= item.sign;
+      force = parsed;
+    }
+
+    if (!isFinite(a) || !isFinite(b) || !isFinite(c)) return null;
+    return { a: a, b: b, c: c, force: force };
+  }
+
+  /** Кусок формулы F·sin(ωx) / F·cos(ωx). */
+  function trigPiece(coeff, fn, omega, xName) {
+    if (isZero(coeff)) return "";
+    var factor = isZero(omega - 1) ? "" : texNumber(omega);
+    return coeffTex(coeff) + "\\" + fn + "\\left(" + factor + xName + "\\right)";
+  }
+
+  /** Соединить слагаемые в сумму, аккуратно с минусами. */
+  function joinSum(parts) {
+    var out = "";
+    parts.forEach(function (part) {
+      if (part === "") return;
+      if (out === "") out = part;
+      else if (part.charAt(0) === "-") out += " " + part;
+      else out += " + " + part;
+    });
+    return out === "" ? "0" : out;
+  }
+
+  /**
+   * Явное решение линейного ОДУ (для второго порядка — с вынуждающей силой).
    */
   function buildAnalytic(linear, order, x0, y0, dy0, xName) {
     var tau = xName + (isZero(x0) ? "" : " - " + texNumber(x0));
@@ -1539,89 +1632,125 @@
           text: "y = " + texNumber(line),
         };
       }
-      var particular = -b / a;
-      var amplitude = y0 - particular;
+      var constant = -b / a;
+      var amplitude = y0 - constant;
       var body = isZero(amplitude) ? "" : coeffTex(amplitude) + expTex(a, x0, xName);
-      var latex = "y\\left(" + xName + "\\right) = " + (body === "" ? "" : body) +
-        (isZero(particular) ? "" : (body === "" ? "" : " + ") + texNumber(particular));
-      if (latex.indexOf("= ") === latex.length - 2) latex = "y\\left(" + xName + "\\right) = 0";
+      var latex = "y\\left(" + xName + "\\right) = " + joinSum([body, isZero(constant) ? "" : texNumber(constant)]);
       return {
         latex: latex,
         text: "y = " + texNumber(y0) + "·e^(" + texNumber(a) + "·(" + xName + " - " + texNumber(x0) + "))" +
-          (isZero(particular) ? "" : " + " + texNumber(particular)),
+          (isZero(constant) ? "" : " + " + texNumber(constant)),
       };
     }
 
-    // Второй порядок: y'' = a·y + b·y' + c.
+    // Второй порядок: y'' = a·y + b·y' + c + F·sin/cos(ωx).
     var A = linear.a;
     var B = linear.b;
     var C = linear.c;
-    if (isZero(C) === false) {
+    var value = 0;
+    var slope = 0;
+    var pieces = [];
+
+    if (!isZero(C)) {
       if (isZero(A, Math.abs(C))) return null;
-      var shift = -C / A;
-      y0 -= shift;
-    } else {
-      var shift2 = 0;
+      var constantPart = -C / A;
+      value += constantPart;
+      pieces.push(texNumber(constantPart));
     }
+
+    if (linear.force !== null) {
+      var F = linear.force.F;
+      var omega = linear.force.omega;
+      var kind = linear.force.kind;
+      var natural = omega * omega + A;
+      var resonant = Math.abs(natural) < 1e-9 && isZero(B);
+
+      if (resonant) {
+        // Резонанс: y'' + ω²y = F·sin(ωx) → y_p = −F/(2ω)·x·cos(ωx).
+        var amplitude2 = (kind === "sin" ? -F : F) / (2 * omega);
+        value += amplitude2 * x0 * (kind === "sin" ? Math.cos(omega * x0) : Math.sin(omega * x0));
+        slope += amplitude2 * (
+          kind === "sin"
+            ? Math.cos(omega * x0) - omega * x0 * Math.sin(omega * x0)
+            : Math.sin(omega * x0) + omega * x0 * Math.cos(omega * x0)
+        );
+        var factorTex2 = isZero(omega - 1) ? "" : texNumber(omega);
+        var resonantFn = kind === "sin" ? "cos" : "sin";
+        pieces.push(coeffTex(amplitude2) + xName + "\\" + resonantFn + "\\left(" + factorTex2 + xName + "\\right)");
+      } else {
+        var denominator = natural * natural + B * B * omega * omega;
+        var P = kind === "sin" ? (-F * natural) / denominator : (F * B * omega) / denominator;
+        var Q = kind === "sin" ? (-F * B * omega) / denominator : (-F * natural) / denominator;
+        value += P * Math.sin(omega * x0) + Q * Math.cos(omega * x0);
+        slope += P * omega * Math.cos(omega * x0) - Q * omega * Math.sin(omega * x0);
+        pieces.push(trigPiece(P, "sin", omega, xName));
+        pieces.push(trigPiece(Q, "cos", omega, xName));
+      }
+    }
+
+    var homY0 = y0 - value;
+    var homDY0 = dy0 - slope;
     var disc = B * B + 4 * A;
-    var solution;
+    var homParts = [];
+    var homText = "";
 
     if (disc > 1e-12) {
       var root1 = (B + Math.sqrt(disc)) / 2;
       var root2 = (B - Math.sqrt(disc)) / 2;
       if (Math.abs(root1 - root2) < 1e-9) {
-        var c2 = dy0 - root1 * y0;
-        solution = {
-          latex: "(\\left(" + texNumber(y0) + " + " + texNumber(c2) + "\\left(" + tau + "\\right)\\right)" +
-            expTex(root1, x0, xName) + ")",
-          text: "(" + texNumber(y0) + " + " + texNumber(c2) + "(" + xName + " - " + texNumber(x0) + "))·e^(" +
-            texNumber(root1) + "(" + xName + " - " + texNumber(x0) + "))",
-        };
+        var c2 = homDY0 - root1 * homY0;
+        homParts.push("\\left(" + texNumber(homY0) + " + " + texNumber(c2) + "\\left(" + tau + "\\right)\\right)" +
+          expTex(root1, x0, xName));
+        homText = "(" + texNumber(homY0) + " + " + texNumber(c2) + "(" + xName + " - " + texNumber(x0) + "))·e^(" +
+          texNumber(root1) + "(" + xName + " - " + texNumber(x0) + "))";
       } else {
-        var second = (dy0 - root1 * y0) / (root2 - root1);
-        var first = y0 - second;
-        var parts = [];
-        if (!isZero(first)) parts.push(texNumber(first) + expTex(root1, x0, xName));
-        if (!isZero(second)) parts.push(texNumber(second) + expTex(root2, x0, xName));
-        solution = {
-          latex: parts.length === 0 ? "0" : parts.join(" + "),
-          text: "y = " + texNumber(first) + "e^(" + texNumber(root1) + xName + ") + " +
-            texNumber(second) + "e^(" + texNumber(root2) + xName + ")",
-        };
+        var second = (homDY0 - root1 * homY0) / (root2 - root1);
+        var first = homY0 - second;
+        if (!isZero(first)) homParts.push(coeffTex(first) + expTex(root1, x0, xName));
+        if (!isZero(second)) homParts.push(coeffTex(second) + expTex(root2, x0, xName));
+        homText = texNumber(first) + "e^(" + texNumber(root1) + xName + ") + " + texNumber(second) +
+          "e^(" + texNumber(root2) + xName + ")";
       }
     } else if (disc < -1e-12) {
       var beta = B / 2;
-      var omega = Math.sqrt(-disc) / 2;
-      var c1 = y0;
-      var c2omega = dy0 - beta * c1;
-      var c2 = c2omega / omega;
+      var omega0 = Math.sqrt(-disc) / 2;
+      var c1 = homY0;
+      var c2t = (homDY0 - beta * c1) / omega0;
+      var omegaFactor = isZero(omega0 - 1) ? "" : texNumber(omega0);
       var trig = [];
-      var omegaFactor = isZero(omega - 1) ? "" : texNumber(omega);
       if (!isZero(c1)) trig.push(coeffTex(c1) + "\\cos\\left(" + omegaFactor + tau + "\\right)");
-      if (!isZero(c2)) trig.push(coeffTex(c2) + "\\sin\\left(" + omegaFactor + tau + "\\right)");
-      var trigTex = trig.length === 0 ? "0" : trig.join(" + ");
+      if (!isZero(c2t)) trig.push(coeffTex(c2t) + "\\sin\\left(" + omegaFactor + tau + "\\right)");
+      var trigTex = trig.length === 0 ? "" : trig.join(" + ");
       var damp = expTex(beta, x0, xName);
-      var bodyTex = damp === "" ? trigTex : damp + "\\left(" + trigTex + "\\right)";
-      solution = {
-        latex: bodyTex,
-        text: "y = " + (damp === "" ? "" : "e^(" + texNumber(beta) + "x)·") + "(" +
-          (isZero(c1) ? "" : texNumber(c1) + "cos(" + texNumber(omega) + xName + ")") +
-          (isZero(c2) ? "" : (isZero(c1) ? "" : " + ") + texNumber(c2) + "sin(" + texNumber(omega) + xName + ")") + ")",
-      };
+      if (trig.length > 0) {
+        homParts.push(damp === "" ? trigTex : damp + "\\left(" + trigTex + "\\right)");
+      }
+      homText = (damp === "" ? "" : "e^(" + texNumber(beta) + "x)·") + "(" +
+        (isZero(c1) ? "" : texNumber(c1) + "cos(" + texNumber(omega0) + xName + ")") +
+        (isZero(c2t) ? "" : (isZero(c1) ? "" : " + ") + texNumber(c2t) + "sin(" + texNumber(omega0) + xName + ")") + ")";
     } else {
       var root = B / 2;
-      var c2r = dy0 - root * y0;
-      solution = {
-        latex: "\\left(" + texNumber(y0) + " + " + texNumber(c2r) + "\\left(" + tau + "\\right)\\right)" +
-          expTex(root, x0, xName),
-        text: "(" + texNumber(y0) + " + " + texNumber(c2r) + "·(" + xName + " - " + texNumber(x0) + "))·e^(" +
-          texNumber(root) + xName + ")",
-      };
+      var c2d = homDY0 - root * homY0;
+      homParts.push("\\left(" + texNumber(homY0) + " + " + texNumber(c2d) + "\\left(" + tau + "\\right)\\right)" +
+        expTex(root, x0, xName));
+      homText = "(" + texNumber(homY0) + " + " + texNumber(c2d) + "·(" + xName + " - " + texNumber(x0) + "))·e^(" +
+        texNumber(root) + xName + ")";
     }
 
+    var allParts = homParts.slice();
+    pieces.forEach(function (piece) {
+      if (piece !== "") allParts.push(piece);
+    });
+    var texSum = joinSum(allParts);
+    var textParts = [];
+    if (homText !== "") textParts.push(homText);
+    pieces.forEach(function (piece) {
+      if (piece !== "") textParts.push(piece);
+    });
+
     return {
-      latex: "y\\left(" + xName + "\\right) = " + solution.latex,
-      text: solution.text,
+      latex: "y\\left(" + xName + "\\right) = " + texSum,
+      text: "y = " + textParts.join(" + "),
     };
   }
 
@@ -1706,7 +1835,7 @@
 
       var linear = order === 1
         ? detectLinearFirst(rhs, xName)
-        : detectLinearSecond(rhs, xName);
+        : analyzeSecond(rhs, xName);
       var analytic = linear === null ? null : buildAnalytic(linear, order, x0, y0, order === 2 ? dy0 : void 0, xName);
 
       var steps = 2000;

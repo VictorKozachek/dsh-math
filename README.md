@@ -121,6 +121,8 @@ from the integrand. `#diff` defaults to `x`, `#eval` is just the value.
 | `#ode y'' = -y - 0.2y', y(0) = 1, y'(0) = 0, x = 0..10` | damped oscillations |
 | `#ode y' = y, y(0) = 1, x = 0..2, plot` | the same solution as a chart |
 | `#ode y'' = -y - 0.2y', y(0) = 1, y'(0) = 0, x = 0..10` | **closed form**: y(x) = e⁻⁰·¹ˣ(cos 0.995x + 0.1005 sin 0.995x) |
+| `#ode y'' = -y + sin(3x), y(0) = 0, y'(0) = 0, x = 0..10` | forced: y = 0.375 sin x − 0.125 sin 3x |
+| `#ode y'' = -y + sin(x), y(0) = 0, y'(0) = 0, x = 0..20` | **resonance**: y = 0.5 sin x − 0.5x cos x |
 
 Syntax: the equation (`y'` or `y''`), initial conditions (`y(x0) = …`, and
 `y'(x0) = …` for the second order), and optionally the range `x = a..b`
@@ -136,6 +138,11 @@ damped pendulum/oscillator comes out as e^{−γx}(C₁cos ωx + C₂sin ωx)). 
 `plot` draws the solution (the formula is shown above the chart). Combine
 `numeric, plot` to get the numeric table **and** the chart at once. Nonlinear
 equations (e.g. `y'' = -sin(y)`) fall back to the numeric table.
+
+Forcing works for `F·sin(ωx)` and `F·cos(ωx)` added to a linear second-order
+equation: the steady-state particular solution is combined with the homogeneous
+one, and the resonant case (ω = ω₀, no damping) is recognised explicitly, so the
+amplitude grows linearly in time.
 
 ### Units and dimensional analysis
 

@@ -279,6 +279,21 @@ test("ОДУ можно рисовать графиком", () => {
   assert.match(oscillator.data.text, /min = -1/);
 });
 
+test("вынуждающая сила и резонанс", () => {
+  const forced = C.findCalc("#ode y'' = -y + sin(3x), y(0) = 0, y'(0) = 0, x = 0..10", 0);
+  assert.ok(forced);
+  assert.match(forced.data.latex, /\\sin\\left\(3x\\right\)/);
+  assert.match(forced.data.latex, /0\.125/);
+
+  const resonance = C.findCalc("#ode y'' = -y + sin(x), y(0) = 0, y'(0) = 0, x = 0..20", 0);
+  assert.ok(resonance);
+  assert.match(resonance.data.latex, /x\\cos/); // резонансное нарастание
+
+  const damped = C.findCalc("#ode y'' = -y - 0.2y' + sin(3x), y(0) = 0, y'(0) = 0, x = 0..10", 0);
+  assert.ok(damped);
+  assert.match(damped.data.latex, /\\mathrm\{e\}/);
+});
+
 test("численная таблица вместе с графиком", () => {
   const combined = C.findCalc("#ode y'' = -y, y(0) = 1, y'(0) = 0, x = 0..6.2832, numeric, plot", 0);
   assert.ok(combined);
