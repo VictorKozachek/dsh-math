@@ -154,6 +154,21 @@ The chart is generated locally as SVG (no canvas, no network) and drawn right in
 the bubble: axes, light grid, zero lines, min/max labels. Discontinuities split
 the curve instead of drawing a vertical line.
 
+### Matrices and linear algebra
+
+| You type | You get |
+|---|---|
+| `= det([[1,2],[3,4]])` | −2 |
+| `= inv([[1,2],[3,4]])` | the inverse matrix |
+| `= trace([[1,2],[3,4]])` | 5 |
+| `= transpose([[1,2],[3,4]])` | the transpose |
+| `= eig([[2,1],[1,2]])` | λ = 1, 3 |
+| `= linsolve([[2,1],[1,-1]], [5,1])` | x = 2, y = 1 |
+
+Matrices are written `[[a, b], [c, d]]`, vectors `[a, b]`. `det`, `inv`, `trace`
+and `transpose` work for square matrices; `eig` supports 2×2. A singular matrix
+or complex eigenvalues leave the line as plain text instead of printing nonsense.
+
 ## Assistant replies
 
 - a formula shown as red raw source (`.katex-error`) is re-rendered with the
@@ -295,7 +310,6 @@ Do **not** install both: each registers a rule for the same
 
 Next steps for the "math desk in chat" idea:
 
-- matrix operations: `det`, `inv`, `eig` for small matrices;
 - statistics over a pasted table (mean, std, linear fit);
 - composer draft preview (parity with `dsh-math-render`);
 - export a formula as SVG/PNG for slides and papers.

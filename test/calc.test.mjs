@@ -134,6 +134,30 @@ test("теги #solve, #diff, #int, #eval", () => {
   assert.equal(value.data.text, "1024");
 });
 
+test("матрицы и линейная алгебра", () => {
+  assert.equal(C.compute("det([[1,2],[3,4]])").text, "-2");
+  assert.equal(C.compute("trace([[1,2],[3,4]])").text, "5");
+  assert.equal(C.compute("det([[1,2],[2,4]])").text, "0");
+
+  const inverse = C.compute("inv([[1,2],[3,4]])");
+  assert.equal(inverse.ok, true);
+  assert.match(inverse.latex, /\\begin\{pmatrix\}/);
+  assert.match(inverse.text, /-2/);
+
+  const eigen = C.compute("eig([[2,1],[1,2]])");
+  assert.match(eigen.text, /1/);
+  assert.match(eigen.text, /3/);
+
+  const solved = C.compute("linsolve([[2,1],[1,-1]], [5,1])");
+  assert.equal(solved.text, "x = 2, y = 1");
+});
+
+test("вырожденные и неподходящие матрицы остаются текстом", () => {
+  assert.equal(C.findCalc("= inv([[1,2],[2,4]])", 0), undefined);
+  assert.equal(C.findCalc("= det([[1,2,3],[4,5,6]])", 0), undefined);
+  assert.equal(C.findCalc("= eig([[0,-1],[1,0]])", 0), undefined);
+});
+
 test("единицы и конверсии", () => {
   const joules = C.findCalc("= 5 eV -> J", 0);
   assert.ok(joules);
