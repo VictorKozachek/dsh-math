@@ -331,6 +331,30 @@ test("вынуждающая сила и резонанс", () => {
   assert.match(damped.data.latex, /\\mathrm\{e\}/);
 });
 
+test("системы ОДУ", () => {
+  const decay = C.findCalc("#sys x' = -2x, x(0) = 1, t = 0..5", 0);
+  assert.ok(decay);
+  assert.match(decay.data.table, /x &/);
+  assert.match(decay.data.text, /x = 0\.082/); // e^-2.5
+
+  const oscillator = C.findCalc("#sys x' = y, y' = -x, x(0) = 1, y(0) = 0, t = 0..6.2832", 0);
+  assert.ok(oscillator);
+  assert.match(oscillator.data.text, /y = -1/); // y = -sin t
+  assert.match(oscillator.data.table, /y &/);
+
+  const plotted = C.findCalc("#sys x' = y, y' = -x, x(0) = 1, y(0) = 0, t = 0..6.2832, plot", 0);
+  assert.ok(plotted);
+  assert.ok(plotted.data.svg.startsWith("<svg"));
+  assert.match(plotted.data.svg, /stroke-dasharray/); // вторая кривая пунктиром
+  assert.match(plotted.data.table, /y &/);
+});
+
+test("системы ОДУ: ошибки остаются текстом", () => {
+  assert.equal(C.findCalc("#sys x' = -x, t = 0..5", 0), undefined); // нет НУ
+  assert.equal(C.findCalc("#sys x' = -x, x(0) = 1, y(0) = 0, t = 0..5", 0), undefined); // лишнее НУ
+  assert.equal(C.findCalc("#sys x' = -x, x(0) = 1, t = 2..5", 0), undefined); // диапазон не с t0
+});
+
 test("численная таблица вместе с графиком", () => {
   const combined = C.findCalc("#ode y'' = -y, y(0) = 1, y'(0) = 0, x = 0..6.2832, numeric, plot", 0);
   assert.ok(combined);

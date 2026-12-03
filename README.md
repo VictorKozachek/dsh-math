@@ -160,6 +160,18 @@ equation: the steady-state particular solution is combined with the homogeneous
 one, and the resonant case (ω = ω₀, no damping) is recognised explicitly, so the
 amplitude grows linearly in time.
 
+### Systems of ODEs
+
+| You type | You get |
+|---|---|
+| `#sys x' = -2x, x(0) = 1, t = 0..5` | a table of x(t) |
+| `#sys x' = y, y' = -x, x(0) = 1, y(0) = 0, t = 0..6.28` | coupled oscillator: x = cos t, y = −sin t |
+| `#sys x' = -x + y, y' = x - y, x(0) = 1, y(0) = 0, t = 0..10, plot` | both variables on one chart |
+
+Any number of first-order equations. The independent variable is the one in the
+range clause (`t` by default), initial conditions are written `x(t0) = …`. `plot`
+draws every variable on one SVG (solid, dashed, dotted lines).
+
 ### Units and dimensional analysis
 
 | You type | You get |
