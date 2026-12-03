@@ -392,8 +392,35 @@ test("численная таблица вместе с графиком", () =>
   assert.match(combined.data.text, /min = -1/);
 });
 
+test("ОДУ без начальных условий — общее решение", () => {
+  const first = C.findCalc("#ode y' = -y", 0);
+  assert.ok(first);
+  assert.match(first.data.latex, /C_1/);
+  assert.match(first.data.latex, /e\}\^\{-x\}/);
+
+  const second = C.findCalc("#ode y'' = -y", 0);
+  assert.ok(second);
+  assert.match(second.data.latex, /C_1\\cos/);
+  assert.match(second.data.latex, /C_2\\sin/);
+
+  // с флагами нужны начальные условия
+  assert.equal(C.findCalc("#ode y'' = -y, plot", 0), undefined);
+});
+
+test("ОДУ: терпимость к записи", () => {
+  // бэктик вместо апострофа
+  const backtick = C.findCalc("#ode y` = -y", 0);
+  assert.ok(backtick);
+  assert.match(backtick.data.latex, /C_1/);
+
+  // точка с пробелом вместо запятой
+  const dotted = C.findCalc("#ode y' = -1. y(0)=1, x=0..5", 0);
+  assert.ok(dotted);
+  assert.match(dotted.data.latex, /1 - x/);
+});
+
 test("ОДУ: неправильные условия остаются текстом", () => {
-  assert.equal(C.findCalc("#ode y' = y", 0), undefined);
+  assert.equal(C.findCalc("#ode y'' = -y, y(0) = 1, x = 0..5", 0), undefined); // нет y'(0)
   assert.equal(C.findCalc("#ode y'' = -y, y(0) = 1, x = 0..5", 0), undefined); // нет y'(0)
   assert.equal(C.findCalc("#ode y' = y, y(0) = 1, x = 2..5", 0), undefined); // диапазон не с x0
   assert.equal(C.findCalc("#ode y' = y, y(0) = 1, x = 5..0", 0), undefined); // конец меньше начала

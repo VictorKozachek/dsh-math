@@ -1555,6 +1555,17 @@
     return String(source).replace(/y''/g, "ypp").replace(/y'/g, "yp");
   }
 
+  /**
+   * Привести запись ОДУ/системы к канонической: `y`` и типографские штрихи
+   * считаются производной, `;` и «точка с пробелом» — разделителями частей.
+   */
+  function normalizeOdeText(source) {
+    return String(source)
+      .replace(/[`′’‘]/g, "'")
+      .replace(/;\s*/g, ", ")
+      .replace(/\.\s+(?=[A-Za-z_(])/g, ", ");
+  }
+
   var NUMBER_LITERAL = "-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?";
 
   // ------------------------------------------------- аналитическое решение ОДУ
@@ -1735,7 +1746,7 @@
     parts.forEach(function (part) {
       if (part === "") return;
       if (out === "") out = part;
-      else if (part.charAt(0) === "-") out += " " + part;
+      else if (part.charAt(0) === "-") out += " - " + part.slice(1);
       else out += " + " + part;
     });
     return out === "" ? "0" : out;
@@ -1751,10 +1762,16 @@
       var a = linear.a;
       var b = linear.b;
       if (isZero(a, Math.abs(b))) {
-        var line = y0 + b * (xName + " - " + texNumber(x0));
+        var slope = b;
+        var offset = y0 - slope * x0;
+        var partsLine = [texNumber(offset)];
+        if (!isZero(slope)) {
+          var shift = isZero(x0) ? xName : "\\left(" + xName + " - " + texNumber(x0) + "\\right)";
+          partsLine.push(coeffTex(slope) + shift);
+        }
         return {
-          latex: "y\\left(" + xName + "\\right) = " + texNumber(line),
-          text: "y = " + texNumber(line),
+          latex: "y\\left(" + xName + "\\right) = " + joinSum(partsLine),
+          text: "y = " + joinSum([texNumber(offset), isZero(slope) ? "" : textCoeff(slope) + xName]),
         };
       }
       var constant = -b / a;
@@ -1890,8 +1907,8 @@
    */
   function computeOde(text) {
     try {
-      var parts = splitCommas(text);
-      if (parts.length < 2) throw new Error("#ode: нужны уравнение и начальное условие");
+      var parts = splitCommas(normalizeOdeText(text));
+      if (parts.length < 1) throw new Error("#ode: нужно уравнение вида y' = …");
 
       var head = /^\s*y('{1,2})\s*=\s*(.+)$/.exec(parts[0]);
       if (head === null) throw new Error("#ode: начните с y' = … или y'' = …");
@@ -1948,7 +1965,16 @@
         throw new Error("#ode: непонятная часть «" + part.trim() + "»");
       }
 
-      if (y0 === null || x0 === null) throw new Error("#ode: нет начального условия y(x0) = …");
+      if (y0 === null) {
+        // Без начальных условий — общее решение (если уравнение линейное).
+        if (dy0 !== null) throw new Error("#ode: задайте y(x0) = … вместе с y'(x0) = …");
+        var linearGeneral = order === 1 ? detectLinearFirst(rhs, xName) : analyzeSecond(rhs, xName);
+        if (linearGeneral === null) throw new Error("#ode: для численного решения нужны y(x0) = …");
+        var general = generalSolution(linearGeneral, order, xName);
+        if (general === null) throw new Error("#ode: аналитики нет — задайте y(x0) = …");
+        if (wantPlot || wantNumeric) throw new Error("#ode: таблица и график требуют начальных условий");
+        return { ok: true, latex: general.latex, text: general.text };
+      }
       if (order === 2 && dy0 === null) throw new Error("#ode: для второго порядка нужно y'(x0) = …");
       if (from === null) {
         from = x0;
@@ -2261,6 +2287,88 @@
     return isZero(real) ? inner : "e^(" + texNumber(real) + expArg + ")(" + inner + ")";
   }
 
+  /** Общее решение линейного ОДУ (без начальных условий), с C₁, C₂. */
+  function generalSolution(linear, order, xName) {
+    if (order === 1) {
+      var a = linear.a;
+      var b = linear.b;
+      if (isZero(a)) {
+        return {
+          latex: "y\\left(" + xName + "\\right) = C_1" + (isZero(b) ? "" : " + " + texNumber(b) + xName),
+          text: "y = C1" + (isZero(b) ? "" : " + " + texNumber(b) + xName),
+        };
+      }
+      var particular = -b / a;
+      var parts = ["C_1" + expTex(a, 0, xName)];
+      if (!isZero(particular)) parts.push(texNumber(particular));
+      return {
+        latex: "y\\left(" + xName + "\\right) = " + joinSum(parts),
+        text: "y = C1e^(" + texNumber(a) + xName + ")" +
+          (isZero(particular) ? "" : " + " + texNumber(particular)),
+      };
+    }
+
+    var A = linear.a;
+    var B = linear.b;
+    var C = linear.c;
+    var disc = B * B + 4 * A;
+    var hom = [];
+    var homText = [];
+
+    if (disc > 1e-12) {
+      var r1 = (B + Math.sqrt(disc)) / 2;
+      var r2 = (B - Math.sqrt(disc)) / 2;
+      hom.push("C_1" + expTex(r1, 0, xName));
+      hom.push("C_2" + expTex(r2, 0, xName));
+      homText.push("C1e^(" + texNumber(r1) + xName + ")");
+      homText.push("C2e^(" + texNumber(r2) + xName + ")");
+    } else if (disc < -1e-12) {
+      var beta = B / 2;
+      var omega = Math.sqrt(-disc) / 2;
+      var factor = isZero(omega - 1) ? "" : texNumber(omega);
+      var trig = "C_1\\cos\\left(" + factor + xName + "\\right) + C_2\\sin\\left(" + factor + xName + "\\right)";
+      var damp = expTex(beta, 0, xName);
+      hom.push(damp === "" ? trig : damp + "\\left(" + trig + "\\right)");
+      homText.push((damp === "" ? "" : "e^(" + texNumber(beta) + xName + ")") +
+        "(C1cos(" + factor + xName + ") + C2sin(" + factor + xName + "))");
+    } else {
+      var root = B / 2;
+      hom.push("\\left(C_1 + C_2" + xName + "\\right)" + expTex(root, 0, xName));
+      homText.push("(C1 + C2" + xName + ")" + expTex(root, 0, xName));
+    }
+
+    var pieces = [];
+    if (!isZero(C)) {
+      if (isZero(A)) return null;
+      pieces.push(texNumber(-C / A));
+    }
+
+    if (linear.force !== null) {
+      var F = linear.force.F;
+      var omegaF = linear.force.omega;
+      var kind = linear.force.kind;
+      var natural = omegaF * omegaF + A;
+      var resonant = Math.abs(natural) < 1e-9 && isZero(B);
+      if (resonant) {
+        var amplitude = (kind === "sin" ? -F : F) / (2 * omegaF);
+        var factor2 = isZero(omegaF - 1) ? "" : texNumber(omegaF);
+        pieces.push(coeffTex(amplitude) + xName + "\\" + (kind === "sin" ? "cos" : "sin") +
+          "\\left(" + factor2 + xName + "\\right)");
+      } else {
+        var denominator = natural * natural + B * B * omegaF * omegaF;
+        var P = kind === "sin" ? (-F * natural) / denominator : (F * B * omegaF) / denominator;
+        var Q = kind === "sin" ? (-F * B * omegaF) / denominator : (-F * natural) / denominator;
+        pieces.push(trigPiece(P, "sin", omegaF, xName));
+        pieces.push(trigPiece(Q, "cos", omegaF, xName));
+      }
+    }
+
+    return {
+      latex: "y\\left(" + xName + "\\right) = " + joinSum(hom.concat(pieces)),
+      text: "y = " + homText.join(" + ") + (pieces.length === 0 ? "" : " + " + pieces.join(" + ")),
+    };
+  }
+
   /** Явное решение линейной системы (n = 1, 2) через собственные моды. */
   function analyticSystem(A, b, names, t0, x0, tName) {
     var n = names.length;
@@ -2376,7 +2484,7 @@
    */
   function computeSystem(body) {
     try {
-      var parts = splitCommas(body);
+      var parts = splitCommas(normalizeOdeText(body));
       var equations = [];
       var conditions = {};
       var tName = "t";
