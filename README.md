@@ -219,6 +219,13 @@ and `transpose` work for square matrices; `eig` supports 2×2 and returns real o
 complex eigenvalues (`λ = a ± iω`). A singular matrix leaves the line as plain
 text instead of printing nonsense.
 
+### Syntax hints while typing
+
+While you type a tag, the strip above the composer suggests what to write: `#od`
+lists matching tags (`#ode — …`), `#ode ` shows the full example plus the required
+parts (equation, `y(x0) = …`, optional range). As soon as the line parses, the
+hint is replaced by the computed result.
+
 ### Composer preview
 
 While you type, a strip above the input renders the formula you are writing

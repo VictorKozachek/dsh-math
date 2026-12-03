@@ -109,6 +109,19 @@ test("бандл исполняется и регистрирует правил
   assert.match(node.props.dangerouslySetInnerHTML.__html, /class="katex"/);
   assert.equal(node.props["data-tex"], "\\ket{\\psi}");
 
+  // Подсказки в композере: недописанный тег показывает синтаксис.
+  const textOf = (node) => {
+    if (node == null) return "";
+    if (typeof node === "string") return node;
+    if (Array.isArray(node)) return node.map(textOf).join(" ");
+    return (node.children || []).map(textOf).join(" ");
+  };
+  const partial = exports.__internals.ComposerPreview({ input: { draft: "#od" } });
+  assert.match(textOf(partial), /#ode/);
+  const full = exports.__internals.ComposerPreview({ input: { draft: "#ode " } });
+  assert.match(textOf(full), /y\(0\)/);
+  assert.equal(exports.__internals.ComposerPreview({ input: { draft: "" } }), null);
+
   // Калькулятор: результат отрисован через KaTeX.
   const byKey = (node, key) => node.children.find((child) => child && child.props && child.props.key === key);
 
