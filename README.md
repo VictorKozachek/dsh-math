@@ -208,11 +208,13 @@ the curve instead of drawing a vertical line.
 | `= trace([[1,2],[3,4]])` | 5 |
 | `= transpose([[1,2],[3,4]])` | the transpose |
 | `= eig([[2,1],[1,2]])` | λ = 1, 3 |
+| `= eig([[0,-1],[1,0]])` | λ = i, −i (complex, e.g. normal modes) |
 | `= linsolve([[2,1],[1,-1]], [5,1])` | x = 2, y = 1 |
 
 Matrices are written `[[a, b], [c, d]]`, vectors `[a, b]`. `det`, `inv`, `trace`
-and `transpose` work for square matrices; `eig` supports 2×2. A singular matrix
-or complex eigenvalues leave the line as plain text instead of printing nonsense.
+and `transpose` work for square matrices; `eig` supports 2×2 and returns real or
+complex eigenvalues (`λ = a ± iω`). A singular matrix leaves the line as plain
+text instead of printing nonsense.
 
 ### Composer preview
 

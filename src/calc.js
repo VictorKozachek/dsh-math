@@ -826,7 +826,11 @@
     var tr = a + d;
     var det = a * d - b * c;
     var discriminant = tr * tr - 4 * det;
-    if (discriminant < -1e-12) throw new Error("eig: комплексные собственные значения не поддерживаются");
+    if (discriminant < -1e-12) {
+      var real = tr / 2;
+      var imaginary = Math.sqrt(-discriminant) / 2;
+      return [{ re: real, im: imaginary }, { re: real, im: -imaginary }];
+    }
     var root = Math.sqrt(Math.max(0, discriminant));
     return [(tr - root) / 2, (tr + root) / 2];
   }
@@ -2097,9 +2101,16 @@
 
     if (result !== null && typeof result === "object") {
       if (Array.isArray(result.eigen)) {
-        var eigenvalues = result.eigen.map(function (value) {
-          return formatNumber(Number(value.toPrecision(10)));
-        });
+        var eigenvalueText = function (value) {
+          if (typeof value === "number") return formatNumber(Number(value.toPrecision(10)));
+          var real = formatNumber(Number(value.re.toPrecision(10)));
+          var imaginary = Math.abs(Number(value.im.toPrecision(10)));
+          if (isZero(value.im)) return real;
+          var imaginaryText = isZero(imaginary - 1) ? "i" : texNumber(imaginary) + "i";
+          if (isZero(value.re)) return (value.im < 0 ? "-" : "") + imaginaryText;
+          return real + (value.im < 0 ? " - " : " + ") + imaginaryText;
+        };
+        var eigenvalues = result.eigen.map(eigenvalueText);
         return { ok: true, latex: "\\lambda = " + eigenvalues.join(",\\ "), text: "λ = " + eigenvalues.join(", ") };
       }
       if (result.fit !== void 0) {

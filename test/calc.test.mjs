@@ -155,7 +155,19 @@ test("матрицы и линейная алгебра", () => {
 test("вырожденные и неподходящие матрицы остаются текстом", () => {
   assert.equal(C.findCalc("= inv([[1,2],[2,4]])", 0), undefined);
   assert.equal(C.findCalc("= det([[1,2,3],[4,5,6]])", 0), undefined);
-  assert.equal(C.findCalc("= eig([[0,-1],[1,0]])", 0), undefined);
+  assert.equal(C.findCalc("= eig([[1,2,3],[4,5,6],[7,8,9]])", 0), undefined); // только 2×2
+});
+
+test("комплексные собственные значения", () => {
+  const rotation = C.compute("eig([[0,-1],[1,0]])");
+  assert.equal(rotation.ok, true);
+  assert.equal(rotation.text, "λ = i, -i");
+
+  const spiral = C.compute("eig([[1,-1],[1,1]])");
+  assert.equal(spiral.text, "λ = 1 + i, 1 - i");
+
+  const real = C.compute("eig([[2,1],[1,2]])");
+  assert.equal(real.text, "λ = 1, 3");
 });
 
 test("естественный ввод без знака =", () => {
