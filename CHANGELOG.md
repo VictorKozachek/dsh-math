@@ -3,6 +3,13 @@
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [SemVer](https://semver.org/lang/ru/).
 
+## [0.14.2] — 2026-12-03
+
+### Изменено
+
+- `publishConfig.access: "public"` — scoped-пакет публикуется публично без
+  флага `--access public`.
+
 ## [0.14.1] — 2026-12-02
 
 ### Добавлено
