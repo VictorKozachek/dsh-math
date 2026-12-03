@@ -66,6 +66,7 @@
   },
   "homepage": "https://github.com/VictorKozachek/dsh-math#readme",
   "publishConfig": {
-    "registry": "https://registry.npmjs.org/"
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
   }
 }
