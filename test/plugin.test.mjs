@@ -188,7 +188,7 @@ test("бандл не зависит от module/exports загрузчика", 
   assert.equal(globalThis.__dshMath.active, false); // apply() ещё не вызывали
 });
 
-test("правило регистрируется в uiConversation, рендерер — в слот", () => {
+test("правило регистрируется в uiConversation, рендерер — в слот", async () => {
   const loaded = [];
   globalThis.self = globalThis;
   globalThis.window = {
@@ -273,11 +273,10 @@ test("правило регистрируется в uiConversation, ренде�
   const tagSource = sources[0];
   assert.equal(tagSource.trigger, "/");
   assert.equal(tagSource.name, "math");
-  assert.deepEqual(
-    tagSource.candidates({}, { query: "sol" }).map((item) => item.value),
-    ["#solve"],
-  );
-  assert.equal(tagSource.candidates({}, { query: "" }).length, 7);
+  const filtered = await tagSource.candidates({}, { query: "sol" });
+  assert.deepEqual(filtered.map((item) => item.value), ["#solve"]);
+  const all = await tagSource.candidates({}, { query: "" });
+  assert.equal(all.length, 7);
   assert.deepEqual(tagSource.onPick({ candidate: { value: "#solve", name: "solve" } }), { text: "#solve " });
 
   assert.equal(slots.length, 3);
