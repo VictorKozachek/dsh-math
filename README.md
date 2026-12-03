@@ -164,13 +164,16 @@ amplitude grows linearly in time.
 
 | You type | You get |
 |---|---|
-| `#sys x' = -2x, x(0) = 1, t = 0..5` | a table of x(t) |
-| `#sys x' = y, y' = -x, x(0) = 1, y(0) = 0, t = 0..6.28` | coupled oscillator: x = cos t, y = −sin t |
-| `#sys x' = -x + y, y' = x - y, x(0) = 1, y(0) = 0, t = 0..10, plot` | both variables on one chart |
+| `#sys x' = -2x, x(0) = 1, t = 0..5` | x(t) = e⁻²ᵗ |
+| `#sys x' = y, y' = -x, x(0) = 1, y(0) = 0, t = 0..6.28` | x = cos t, y = sin t |
+| `#sys x' = -x + y, y' = x - y, x(0) = 1, y(0) = 0, t = 0..10` | x = 0.5 + 0.5e⁻²ᵗ, y = 0.5 − 0.5e⁻²ᵗ |
+| `#sys …, numeric, plot` | the same plus a table and a chart |
 
-Any number of first-order equations. The independent variable is the one in the
-range clause (`t` by default), initial conditions are written `x(t0) = …`. `plot`
-draws every variable on one SVG (solid, dashed, dotted lines).
+Linear systems with constant coefficients are solved in closed form through their
+eigenmodes (real exponents, or damped oscillations e^{at}(cos ωt, sin ωt)), so the
+**solution function is always shown**. `numeric` adds the RK4 table, `plot` draws
+all variables on one SVG (solid, dashed, dotted + legend). Nonlinear systems fall
+back to the numeric table.
 
 ### Units and dimensional analysis
 

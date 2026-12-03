@@ -343,22 +343,38 @@ test("вынуждающая сила и резонанс", () => {
   assert.match(damped.data.latex, /\\mathrm\{e\}/);
 });
 
-test("системы ОДУ", () => {
+test("системы ОДУ: аналитическое решение", () => {
   const decay = C.findCalc("#sys x' = -2x, x(0) = 1, t = 0..5", 0);
   assert.ok(decay);
-  assert.match(decay.data.table, /x &/);
-  assert.match(decay.data.text, /x = 0\.082/); // e^-2.5
+  assert.match(decay.data.latex, /e\}\^\{-2t\}/);
+  assert.match(decay.data.text, /e\^\(-2t\)/);
 
   const oscillator = C.findCalc("#sys x' = y, y' = -x, x(0) = 1, y(0) = 0, t = 0..6.2832", 0);
   assert.ok(oscillator);
-  assert.match(oscillator.data.text, /y = -1/); // y = -sin t
-  assert.match(oscillator.data.table, /y &/);
+  assert.match(oscillator.data.latex, /\\cos/); // x = cos t
+  assert.match(oscillator.data.latex, /\\sin/); // y = sin t
 
-  const plotted = C.findCalc("#sys x' = y, y' = -x, x(0) = 1, y(0) = 0, t = 0..6.2832, plot", 0);
-  assert.ok(plotted);
-  assert.ok(plotted.data.svg.startsWith("<svg"));
-  assert.match(plotted.data.svg, /stroke-dasharray/); // вторая кривая пунктиром
-  assert.match(plotted.data.table, /y &/);
+  // связанные осцилляторы: релаксация к 0.5
+  const coupled = C.findCalc("#sys x' = -x + y, y' = x - y, x(0) = 1, y(0) = 0, t = 0..10", 0);
+  assert.match(coupled.data.latex, /0\.5/);
+
+  // затухающая спираль: e^{-0.1t}(cos t, sin t)
+  const damped = C.findCalc("#sys x' = -0.1x - y, y' = x - 0.1y, x(0) = 1, y(0) = 0, t = 0..6.28", 0);
+  assert.match(damped.data.text, /e\^\(-0\.1t\)/);
+});
+
+test("системы ОДУ: численная таблица и график", () => {
+  const numeric = C.findCalc("#sys x' = y, y' = -x, x(0) = 1, y(0) = 0, t = 0..6.2832, numeric, plot", 0);
+  assert.ok(numeric);
+  assert.ok(numeric.data.svg.startsWith("<svg"));
+  assert.match(numeric.data.svg, /stroke-dasharray/); // вторая кривая пунктиром
+  assert.match(numeric.data.table, /y &/);
+  assert.match(numeric.data.latex, /\\cos/); // формула остаётся
+
+  // нелинейная система — только таблица
+  const nonlinear = C.findCalc("#sys x' = -y, y' = -sin(x), x(0) = 1, y(0) = 0, t = 0..10", 0);
+  assert.equal(nonlinear.data.latex, "");
+  assert.match(nonlinear.data.table, /x &/);
 });
 
 test("системы ОДУ: ошибки остаются текстом", () => {
