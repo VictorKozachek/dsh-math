@@ -212,7 +212,20 @@ test("правило регистрируется в uiConversation, ренде�
 
   const rules = [];
   const slots = [];
+  const sources = [];
   const ctx = {
+    get(name) {
+      if (name !== "inputTriggers") return void 0;
+      return {
+        registerSource(source) {
+          sources.push(source);
+          return () => {};
+        },
+      };
+    },
+    effect(fn) {
+      return fn();
+    },
     uiConversation: {
       userText: {
         register(rule) {
@@ -254,6 +267,18 @@ test("правило регистрируется в uiConversation, ренде�
   assert.match(equation.data.text, /x = 1/);
   // обычное равенство не считается вычислением
   assert.equal(byId("user-calc").match("x = 2", 0), undefined);
+
+  // меню тегов: / → #solve и т.п.
+  assert.equal(sources.length, 1);
+  const tagSource = sources[0];
+  assert.equal(tagSource.trigger, "/");
+  assert.equal(tagSource.name, "math");
+  assert.deepEqual(
+    tagSource.candidates({}, { query: "sol" }).map((item) => item.value),
+    ["#solve"],
+  );
+  assert.equal(tagSource.candidates({}, { query: "" }).length, 7);
+  assert.deepEqual(tagSource.onPick({ candidate: { value: "#solve", name: "solve" } }), { text: "#solve " });
 
   assert.equal(slots.length, 3);
   const nodeSlots = slots.filter((slot) => slot.callback().descriptor.name === "conversation.user.text.node");

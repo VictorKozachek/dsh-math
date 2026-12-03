@@ -225,6 +225,14 @@ While you type, a strip above the input renders the formula you are writing
 (`$...$`, `\(...\)`) or the result of a `= …` calculation, before you send the
 message. With no math in the draft the strip does not exist at all.
 
+### Tag menu in the composer
+
+Type `/` in the composer and pick one of the math tags — the plugin inserts
+`#solve `, `#diff `, `#int `, `#eval `, `#ode `, `#sys ` or `#plot ` right into the
+draft, with a one-line syntax example in the description. The shell detects only
+`/` and `@` as triggers (that list lives in the core), so the menu opens on `/`
+while the inserted text already starts with `#`.
+
 ### Statistics
 
 | You type | You get |
