@@ -285,7 +285,7 @@ window.__ModuleLoader__.load({
         }
 
         // Тег набран, но строка ещё не разбирается — подсказываем синтаксис.
-        const full = /^\s*#(solve|diff|int|eval|ode|sys|plot3|plot)\b/i.exec(lastLine);
+        const full = /^\s*#(solve|diff|int|eval|ode|sys|plot3|plot|factor|stationary)\b/i.exec(lastLine);
         if (full !== null) {
           const tag = full[1].toLowerCase();
           return h(
@@ -333,6 +333,8 @@ window.__ModuleLoader__.load({
       sys: { example: "#sys x' = -y, y' = x, x(0) = 1, y(0) = 0, t = 0..6.28", note: "equations • IC for each • range" },
       plot: { example: "#plot sin(x), 0, 6.28", note: "expression, a, b" },
       plot3: { example: "#plot3 sin(x)*cos(y), x, y, -3, 3, -3, 3", note: "surface z = f(x, y) as a wireframe" },
+      factor: { example: "#factor H_S*sin(2*alpha) - (K/2)*m*sin(2*alpha)*cos(2*alpha)", note: "factor out common terms → branches" },
+      stationary: { example: "#stationary sin(2*alpha)^2, alpha, 0, 1.5708", note: "derivative = 0 → stationary angles" },
     };
 
     /** Теги-команды для меню композера (открывается по `/`, вставляет `#тег`). */
@@ -345,6 +347,8 @@ window.__ModuleLoader__.load({
       { name: "sys", label: "#sys", value: "#sys", description: "ODE system, e.g. #sys x' = -y, y' = x, …" },
       { name: "plot", label: "#plot", value: "#plot", description: "chart, e.g. #plot sin(x), 0, 6.28" },
       { name: "plot3", label: "#plot3", value: "#plot3", description: "3D surface, e.g. #plot3 sin(x)*cos(y), x, y, -3, 3, -3, 3" },
+      { name: "factor", label: "#factor", value: "#factor", description: "factor to branches, e.g. #factor x^2 - 1" },
+      { name: "stationary", label: "#stationary", value: "#stationary", description: "stationary points, e.g. #stationary sin(2*alpha)^2, alpha, 0, 1.5708" },
     ];
 
     /** Палитра символов и конструкций: вставляются уже обёрнутыми в `$…$`. */

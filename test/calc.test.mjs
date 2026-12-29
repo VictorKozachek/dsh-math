@@ -23,6 +23,43 @@ test("неявное умножение", () => {
   assert.equal(C.compute("3sin(pi/2)").text, "3");
 });
 
+test("ans — результаты предыдущих строк сообщения", () => {
+  const text = "= 2+2\n= ans*3\n= ans1 + ans2";
+  const first = C.findCalc(text, 0);
+  assert.equal(first.data.text, "4");
+  const second = C.findCalc(text, first.end);
+  assert.equal(second.data.text, "12");
+  const third = C.findCalc(text, second.end);
+  assert.equal(third.data.text, "16");
+  // без истории ans — неизвестная переменная, строка остаётся текстом
+  assert.equal(C.findCalc("= ans + 1", 0), undefined);
+});
+
+test("factor — разложение на ветви", () => {
+  const common = C.compute("factor(a*x + a*y)");
+  assert.equal(common.ok, true);
+  assert.match(common.text, /a = 0/);
+  assert.match(common.text, /x \+ y = 0/);
+
+  const squares = C.compute("factor(x^2 - 1)");
+  assert.match(squares.text, /x - 1 = 0/);
+  assert.match(squares.text, /x \+ 1 = 0/);
+
+  const model = C.compute("factor(H_S*sin(2*alpha) - (K/2)*m*sin(2*alpha)*cos(2*alpha))");
+  assert.match(model.text, /sin.*= 0/);
+  assert.match(model.text, /H_S/);
+});
+
+test("stationary — стационарные точки", () => {
+  const result = C.compute("stationary(sin(alpha)*cos(alpha), alpha, 0, 3.14159)");
+  assert.equal(result.ok, true);
+  assert.match(result.text, /alpha = 0\.785398/);
+
+  const tag = C.findCalc("#stationary sin(2*alpha)^2, alpha, 0, 1.5708", 0);
+  assert.ok(tag);
+  assert.match(tag.data.text, /0\.785398/);
+});
+
 test("векторный анализ", () => {
   const gradient = C.compute("grad(x^2*y, x, y)");
   assert.equal(gradient.ok, true);

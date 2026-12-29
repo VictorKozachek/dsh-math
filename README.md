@@ -233,6 +233,37 @@ text. `series(expr, x[, x0[, n]])` is the Taylor expansion around x0 (n ≤ 12,
 coefficients as fractions where neat). `sum(expr, k, a, b)` sums for integer k;
 `sum([1,2,3])` over a vector still works.
 
+### Results history (ans)
+
+Within one message, `ans` is the latest numeric result and `ans1`, `ans2`, …
+are the results from the end of the message (newest first):
+
+| You type | You get |
+|---|---|
+| `= 2+2` then `= ans*3` | 4, then 12 |
+| `= 2+2`, `= ans*3`, `= ans1 + ans2` | 4, 12, 16 |
+
+`ans` is reset at the start of every message, so results never leak between
+messages.
+
+### Factoring and stationary points
+
+`factor(expr)` extracts common factors and splits a product equation into its
+branches (`#factor` works as a tag); `stationary(expr, x[, a, b])` differentiates
+symbolically and lists the stationary points numerically:
+
+| You type | You get |
+|---|---|
+| `= factor(a*x + a*y)` | a(x + y) = 0 ⇒ a = 0 or x + y = 0 |
+| `= factor(x^2 - 1)` | (x − 1)(x + 1) = 0 ⇒ x − 1 = 0 or x + 1 = 0 |
+| `= factor(H_S*sin(2*alpha) - (K/2)*m*sin(2*alpha)*cos(2*alpha))` | sin 2α·(H_S − …) = 0 ⇒ two branches |
+| `= stationary(sin(alpha)*cos(alpha), alpha, 0, 3.14159)` | cos² − sin² = 0 ⇒ α = 0.785398, 2.35619 |
+| `#stationary sin(2*alpha)^2, alpha, 0, 1.5708` | α = 0, 0.785398, 1.5708 |
+
+Worked example: [docs/self-consistency.en.md](docs/self-consistency.en.md) —
+the full derivation of the two-sublattice conditions with the exact plugin
+commands.
+
 ### Complex numbers
 
 | You type | You get |

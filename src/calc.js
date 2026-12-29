@@ -408,6 +408,17 @@
     return new Parser(tokenize(source)).parse();
   }
 
+  /** История численных результатов (в пределах одного сообщения): ans, ans1, … */
+  var HISTORY = [];
+
+  function historyValueOf(name) {
+    if (name === "ans") return HISTORY.length > 0 ? HISTORY[0] : void 0;
+    var match = /^ans(\d+)$/.exec(name);
+    if (match === null) return void 0;
+    var index = Number(match[1]) - 1;
+    return index >= 0 && index < HISTORY.length ? HISTORY[index] : void 0;
+  }
+
   // ---------------------------------------------------------- комплексные
   function isComplex(value) {
     return value !== null && typeof value === "object" &&
@@ -564,6 +575,8 @@
         return CONSTANTS[node.name];
       case "var":
         if (Object.prototype.hasOwnProperty.call(vars, node.name)) return vars[node.name];
+        var fromHistory = historyValueOf(node.name);
+        if (fromHistory !== void 0) return fromHistory;
         throw new Error("неизвестная переменная: " + node.name);
       case "un": {
         var operand = evaluate(node.a, vars);
@@ -686,6 +699,35 @@
 
     if (name === "grad" || name === "div" || name === "curl" || name === "lap") {
       return vectorCalculus(name, args);
+    }
+
+    if (name === "factor") {
+      if (args.length < 1 || args.length > 2) throw new Error("factor(expr[, x])");
+      var factoredAst = factorCommon(args[0]);
+      if (factoredAst === null) factoredAst = differenceOfSquares(args[0]);
+      if (factoredAst === null) {
+        if (args[0].type === "bin" && args[0].op === "*") factoredAst = simplify(args[0]);
+        else throw new Error("factor: разложить не удалось (общих множителей нет)");
+      }
+      var branches = [];
+      if (factoredAst.type === "bin" && factoredAst.op === "*") {
+        productFactors(factoredAst).forEach(function (factor) {
+          if (collectVars(factor).length > 0) branches.push(toLatex(factor) + " = 0");
+        });
+      } else if (collectVars(factoredAst).length > 0) {
+        branches.push(toLatex(factoredAst) + " = 0");
+      }
+      return { factorBranches: { factored: toLatex(factoredAst), branches: branches } };
+    }
+
+    if (name === "stationary") {
+      if (args.length < 1 || args.length > 4) throw new Error("stationary(expr, x[, a, b])");
+      var stVar = args.length >= 2 ? requireVar(args[1], "stationary") : soloVariable(args[0], "stationary");
+      var stFrom = args.length > 2 ? evaluate(args[2], vars) : -10;
+      var stTo = args.length > 3 ? evaluate(args[3], vars) : 10;
+      var stDeriv = combineLikeTerms(simplify(differentiate(args[0], stVar)));
+      var stRoots = solveNumeric(functionOf(stDeriv, stVar), stFrom, stTo);
+      return { stationarity: { name: stVar, derivative: toLatex(stDeriv), roots: stRoots } };
     }
 
     if (name === "series") {
@@ -1154,6 +1196,124 @@
       params[match[1]] = evaluate(parse(match[2]), params);
     });
     return params;
+  }
+
+  /** Разложить произведение на множители (AST). */
+  function productFactors(node) {
+    if (node.type === "bin" && node.op === "*") {
+      return productFactors(node.l).concat(productFactors(node.r));
+    }
+    if (node.type === "bin" && node.op === "^" && node.r.type === "num" &&
+        node.r.value > 1 && node.r.value <= 12 && Math.abs(node.r.value - Math.round(node.r.value)) < 1e-9) {
+      var repeated = [];
+      for (var i = 0; i < Math.round(node.r.value); i += 1) repeated.push(node.l);
+      return repeated;
+    }
+    return [node];
+  }
+
+  /** Квадратный корень множителя (для разности квадратов). */
+  function squareRootFactor(node) {
+    if (node.type === "bin" && node.op === "^" && node.r.type === "num" && Math.abs(node.r.value - 2) < 1e-9) {
+      return node.l;
+    }
+    if (node.type === "num" && node.value >= 0) {
+      var root = Math.sqrt(node.value);
+      if (Math.abs(root - Math.round(root)) < 1e-9) return num(Math.round(root));
+    }
+    return null;
+  }
+
+  /** Разность квадратов: a² − b² → (a − b)(a + b). */
+  function differenceOfSquares(ast) {
+    var terms = signedTerms(ast, 1, []);
+    if (terms.length !== 2) return null;
+    function squarePart(term) {
+      var factored = factorNumeric(term.node);
+      var magnitude = Math.abs(factored.coef);
+      var radicand;
+      if (factored.base === null) radicand = num(magnitude);
+      else if (Math.abs(magnitude - 1) < 1e-9) radicand = factored.base;
+      else return null;
+      var root = squareRootFactor(radicand);
+      return root === null ? null : { sign: term.sign, root: root };
+    }
+    var first = squarePart(terms[0]);
+    var second = squarePart(terms[1]);
+    if (first === null || second === null || first.sign === second.sign) return null;
+    var positive = first.sign > 0 ? first.root : second.root;
+    var negative = first.sign > 0 ? second.root : first.root;
+    return simplify(bin("*", sub(positive, negative), add(positive, negative)));
+  }
+
+  /** Вынести общие множители: a·x + a·y → a(x + y). */
+  function factorCommon(ast) {
+    if (!(ast.type === "bin" && (ast.op === "+" || ast.op === "-"))) return null;
+    var terms = signedTerms(ast, 1, []);
+    if (terms.length < 2) return null;
+    var parsed = terms.map(function (item) {
+      var factored = factorNumeric(item.node);
+      var coef = item.sign * factored.coef;
+      var factors = factored.base === null ? [] : productFactors(factored.base);
+      return { coef: coef, factors: factors };
+    });
+    var counts = null;
+    parsed.forEach(function (term) {
+      var local = {};
+      term.factors.forEach(function (factor) {
+        var key = JSON.stringify(factor);
+        local[key] = (local[key] || 0) + 1;
+      });
+      if (counts === null) {
+        counts = local;
+        return;
+      }
+      Object.keys(counts).forEach(function (key) {
+        counts[key] = Math.min(counts[key], local[key] || 0);
+      });
+    });
+    var commonKeys = Object.keys(counts).filter(function (key) {
+      return counts[key] > 0;
+    });
+    if (commonKeys.length === 0) return null;
+
+    var remainingParts = [];
+    parsed.forEach(function (term) {
+      var factors = term.factors.slice();
+      commonKeys.forEach(function (key) {
+        var removed = 0;
+        factors = factors.filter(function (factor) {
+          if (removed < counts[key] && JSON.stringify(factor) === key) {
+            removed += 1;
+            return false;
+          }
+          return true;
+        });
+      });
+      var magnitude = Math.abs(term.coef);
+      var coefficient = isZero(magnitude - 1) ? 1 : magnitude;
+      var product = null;
+      factors.forEach(function (factor) {
+        product = product === null ? factor : bin("*", product, factor);
+      });
+      var piece = product;
+      if (piece === null) piece = num(coefficient);
+      else if (coefficient !== 1) piece = bin("*", num(coefficient), piece);
+      remainingParts.push(term.coef < 0 ? un("-", piece) : piece);
+    });
+    var sum = remainingParts[0];
+    for (var i = 1; i < remainingParts.length; i += 1) sum = add(sum, remainingParts[i]);
+    sum = simplify(sum);
+
+    var commonProduct = null;
+    commonKeys.forEach(function (key) {
+      var factor = JSON.parse(key);
+      for (var c = 0; c < counts[key]; c += 1) {
+        commonProduct = commonProduct === null ? factor : bin("*", commonProduct, factor);
+      }
+    });
+    if (commonProduct === null) return null;
+    return simplify(bin("*", commonProduct, sum));
   }
 
   // ------------------------------------------------------ векторный анализ
@@ -2943,7 +3103,9 @@
       var result = ast.type === "eq" ? solveEquation(ast)
         : ast.type === "cmp" ? autoInequality(ast)
         : evaluate(ast, vars || {});
-      return formatResult(result);
+      var formatted = formatResult(result);
+      formatted.value = result;
+      return formatted;
     } catch (error) {
       return { ok: false, reason: String((error && error.message) || error) };
     }
@@ -3030,6 +3192,35 @@
 
     if (result !== null && typeof result === "object") {
       if (typeof result.symbolic === "string") return { ok: true, latex: result.symbolic, text: result.symbolic };
+      if (result.factorBranches !== void 0) {
+        var fb = result.factorBranches;
+        var factoredLatex = fb.factored + " = 0";
+        if (fb.branches.length > 1) {
+          factoredLatex += " \\;\\Rightarrow\\; " + fb.branches.join(" \\;\\text{or}\\; ");
+        }
+        return {
+          ok: true,
+          latex: factoredLatex,
+          text: fb.factored + " = 0" + (fb.branches.length > 1 ? " ⇒ " + fb.branches.join(" or ") : ""),
+        };
+      }
+      if (result.stationarity !== void 0) {
+        var st = result.stationarity;
+        var stRootsTex = st.roots.length === 0
+          ? "\\text{нет стационарных точек}"
+          : st.name + " = " + st.roots.map(function (value) {
+            return texNumber(value);
+          }).join(",\\ ");
+        return {
+          ok: true,
+          latex: st.derivative + " = 0 \\;\\Rightarrow\\; " + stRootsTex,
+          text: st.derivative + " = 0 ⇒ " + (st.roots.length === 0
+            ? "нет стационарных точек"
+            : st.name + " = " + st.roots.map(function (value) {
+              return texNumber(value);
+            }).join(", ")),
+        };
+      }
       if (Array.isArray(result.symbolicVector)) {
         return {
           ok: true,
@@ -3546,7 +3737,7 @@
   }
 
   /** Теги-директивы: `#solve`, `#diff`, `#int`, `#eval`. */
-  var TAGS = /^\s*#(solve|diff|int|integrate|eval|calc|ode|sys|plot3|plot)\s+(.+?)\s*$/;
+  var TAGS = /^\s*#(solve|diff|int|integrate|eval|calc|ode|sys|plot3|plot|factor|stationary)\s+(.+?)\s*$/;
 
   /** Разбить аргументы по запятым верхнего уровня. */
   function splitCommas(text) {
@@ -3571,6 +3762,8 @@
   /** Превратить строку с тегом в вызов движка. */
   function buildTagExpression(tag, body) {
     if (tag === "solve") return "solve(" + body + ")";
+    if (tag === "factor") return "factor(" + body + ")";
+    if (tag === "stationary") return "stationary(" + body + ")";
     if (tag === "eval" || tag === "calc") return body;
     if (tag === "diff") {
       return body.indexOf(",") === -1 ? "diff(" + body + ", x)" : "diff(" + body + ")";
@@ -3603,6 +3796,7 @@
   function findCalc(text, from) {
     var source = String(text == null ? "" : text);
     var index = Math.max(0, Number(from) || 0);
+    if (index === 0) HISTORY.length = 0;
 
     while (index <= source.length) {
       var lineEnd = source.indexOf("\n", index);
@@ -3613,7 +3807,7 @@
 
       // Естественный ввод: строка начинается с известной функции — вычисляем.
       if (result === null) {
-        var bare = /^\s*(mean|median|std|var|sum|linfit|corr|det|inv|trace|transpose|eig|linsolve|plot3|plot|diff|integrate|solve|grad|div|curl|lap)\s*\(([\s\S]*)\)\s*$/.exec(line);
+        var bare = /^\s*(mean|median|std|var|sum|linfit|corr|det|inv|trace|transpose|eig|linsolve|plot3|plot|diff|integrate|solve|grad|div|curl|lap|factor|stationary)\s*\(([\s\S]*)\)\s*$/.exec(line);
         if (bare !== null) {
           if (bare[1] === "plot") result = computePlot(bare[2]);
           else if (bare[1] === "plot3") result = computePlot3(bare[2]);
@@ -3660,6 +3854,10 @@
       }
 
       if (result !== null && result.ok) {
+        if (typeof result.value === "number" || isComplex(result.value)) {
+          HISTORY.unshift(result.value);
+          if (HISTORY.length > 20) HISTORY.pop();
+        }
         return {
           id: "user-calc",
           start: index,
@@ -3689,6 +3887,9 @@
     toLatex: toLatex,
     compute: compute,
     findCalc: findCalc,
+    history: function () {
+      return HISTORY.slice();
+    },
     computeOde: computeOde,
     computeSystem: computeSystem,
     computeConversion: computeConversion,
