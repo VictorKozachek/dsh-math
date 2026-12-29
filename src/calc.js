@@ -40,6 +40,19 @@
     inf: Infinity,
   };
 
+  /** Греческие имена переменных в LaTeX. */
+  var GREEK_TEX = {
+    alpha: "\\alpha", beta: "\\beta", gamma: "\\gamma", delta: "\\delta",
+    epsilon: "\\varepsilon", zeta: "\\zeta", eta: "\\eta", theta: "\\theta",
+    iota: "\\iota", kappa: "\\kappa", lambda: "\\lambda", mu: "\\mu",
+    nu: "\\nu", xi: "\\xi", omicron: "o", pi: "\\pi", rho: "\\rho",
+    sigma: "\\sigma", tau: "\\tau", upsilon: "\\upsilon", phi: "\\varphi",
+    chi: "\\chi", psi: "\\psi", omega: "\\omega",
+    Gamma: "\\Gamma", Delta: "\\Delta", Theta: "\\Theta", Lambda: "\\Lambda",
+    Xi: "\\Xi", Pi: "\\Pi", Sigma: "\\Sigma", Upsilon: "\\Upsilon",
+    Phi: "\\Phi", Psi: "\\Psi", Omega: "\\Omega",
+  };
+
   /** LaTeX-имена постоянных для результата. */
   var CONSTANT_TEX = {
     pi: "\\pi",
@@ -1773,7 +1786,7 @@
       case "const":
         return CONSTANT_TEX[node.name] || node.name;
       case "var":
-        return node.name;
+        return Object.prototype.hasOwnProperty.call(GREEK_TEX, node.name) ? GREEK_TEX[node.name] : node.name;
       case "eq":
         return toLatex(node.l, 1) + " = " + toLatex(node.r, 1);
       case "un":
@@ -2556,6 +2569,11 @@
   }
 
   // ------------------------------------------------------------------ ОДУ
+  /** Имя переменной для LaTeX (греческие — символом). */
+  function nameTex(name) {
+    return Object.prototype.hasOwnProperty.call(GREEK_TEX, name) ? GREEK_TEX[name] : name;
+  }
+
   /** Заменить y'' и y' в правой части на ypp и yp — их понимает обычный парсер. */
   function odeRhs(source) {
     return String(source).replace(/y''/g, "ypp").replace(/y'/g, "yp");
@@ -3208,7 +3226,7 @@
         var st = result.stationarity;
         var stRootsTex = st.roots.length === 0
           ? "\\text{нет стационарных точек}"
-          : st.name + " = " + st.roots.map(function (value) {
+          : nameTex(st.name) + " = " + st.roots.map(function (value) {
             return texNumber(value);
           }).join(",\\ ");
         return {
@@ -3243,7 +3261,7 @@
         };
         return {
           ok: true,
-          latex: set.name + " \\in " + set.intervals.map(intervalTex).join(" \\cup "),
+          latex: nameTex(set.name) + " \\in " + set.intervals.map(intervalTex).join(" \\cup "),
           text: set.name + " ∈ " + set.intervals.map(intervalText).join(" ∪ "),
         };
       }
@@ -3256,7 +3274,7 @@
         var rootName = result.name || "x";
         return {
           ok: true,
-          latex: result.roots.length === 0 ? "\\text{нет корней}" : rootName + " = " + list,
+          latex: result.roots.length === 0 ? "\\text{нет корней}" : nameTex(rootName) + " = " + list,
           text: result.roots.length === 0 ? "нет корней" : rootName + " = " + result.roots.join(", "),
         };
       }
