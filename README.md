@@ -175,6 +175,26 @@ eigenmodes (real exponents, or damped oscillations e^{at}(cos ωt, sin ωt)), so
 all variables on one SVG (solid, dashed, dotted + legend). Nonlinear systems fall
 back to the numeric table.
 
+### Complex numbers
+
+| You type | You get |
+|---|---|
+| `= (1+i)(1-i)` | 2 |
+| `= i^2` | −1 |
+| `= (1+i)^2` | 2i |
+| `= abs(1+2i)` | 2.236067977 |
+| `= arg(i)` | 1.570796327 |
+| `= Re(1+2i)`, `= Im(1+2i)` | 1, 2 |
+| `= conj(1+2i)` | 1 − 2i |
+| `= e^(i*pi)` | −1 |
+| `= sqrt(-1)` | i |
+| `= (1+2i)/(3-i)` | 0.1 + 0.7i |
+
+`i` is a constant; arithmetic, powers, `exp`, `ln`, `sin`, `cos`, `sqrt`,
+`abs`, `arg`, `Re`, `Im`, `conj` work for complex values. A negative real
+argument of `sqrt`/`ln` goes to the complex plane (`sqrt(-1) = i`,
+`ln(-1) = πi`). Complex numbers cannot be combined with units.
+
 ### Units and dimensional analysis
 
 | You type | You get |

@@ -23,6 +23,21 @@ test("неявное умножение", () => {
   assert.equal(C.compute("3sin(pi/2)").text, "3");
 });
 
+test("комплексные числа", () => {
+  assert.equal(C.compute("(1+i)(1-i)").text, "2");
+  assert.equal(C.compute("i^2").text, "-1");
+  assert.equal(C.compute("(1+i)^2").text, "2i");
+  assert.match(C.compute("abs(1+2i)").text, /2\.236/);
+  assert.match(C.compute("arg(i)").text, /1\.5707/);
+  assert.equal(C.compute("Re(1+2i)").text, "1");
+  assert.equal(C.compute("Im(1+2i)").text, "2");
+  assert.equal(C.compute("conj(1+2i)").text, "1 - 2i");
+  assert.equal(C.compute("e^(i*pi)").text, "-1");
+  assert.equal(C.compute("sqrt(-1)").text, "i");
+  assert.equal(C.compute("(1+2i)/(3-i)").text, "0.1 + 0.7i");
+  assert.equal(C.findCalc("= 2+3i", 0).data.text, "2 + 3i");
+});
+
 test("функции и постоянные", () => {
   assert.equal(C.compute("sin(pi/2)").text, "1");
   assert.equal(C.compute("ln(e)").text, "1");

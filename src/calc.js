@@ -19,6 +19,7 @@
 
   /** Физические постоянные в СИ; значения — CODATA 2018. */
   var CONSTANTS = {
+    i: { re: 0, im: 1 },
     pi: Math.PI,
     tau: 2 * Math.PI,
     e: Math.E,
@@ -81,6 +82,19 @@
     ceil: Math.ceil,
     round: Math.round,
     hypot: Math.hypot,
+    arg: function (value) {
+      return value >= 0 ? 0 : Math.PI;
+    },
+    Re: function (value) {
+      return value;
+    },
+    Im: function () {
+      return 0;
+    },
+    conj: function (value) {
+      return value;
+    },
+    pow: Math.pow,
   };
 
   /** Производные этих функций — для символьного дифференцирования. */
@@ -380,6 +394,120 @@
     return new Parser(tokenize(source)).parse();
   }
 
+  // ---------------------------------------------------------- комплексные
+  function isComplex(value) {
+    return value !== null && typeof value === "object" &&
+      typeof value.re === "number" && typeof value.im === "number";
+  }
+
+  function toComplex(value) {
+    return isComplex(value) ? value : { re: value, im: 0 };
+  }
+
+  function cAdd(a, b) {
+    return { re: a.re + b.re, im: a.im + b.im };
+  }
+
+  function cSub(a, b) {
+    return { re: a.re - b.re, im: a.im - b.im };
+  }
+
+  function cMul(a, b) {
+    return { re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re };
+  }
+
+  function cDiv(a, b) {
+    var denominator = b.re * b.re + b.im * b.im;
+    return {
+      re: (a.re * b.re + a.im * b.im) / denominator,
+      im: (a.im * b.re - a.re * b.im) / denominator,
+    };
+  }
+
+  function cExp(a) {
+    var size = Math.exp(a.re);
+    return { re: size * Math.cos(a.im), im: size * Math.sin(a.im) };
+  }
+
+  function cLog(a) {
+    return { re: Math.log(Math.hypot(a.re, a.im)), im: Math.atan2(a.im, a.re) };
+  }
+
+  function cPow(a, b) {
+    if (a.re === 0 && a.im === 0) {
+      if (b.re === 0 && b.im === 0) return { re: 1, im: 0 };
+      return { re: 0, im: 0 };
+    }
+    return cExp(cMul(b, cLog(a)));
+  }
+
+  function cSqrt(a) {
+    return cPow(a, { re: 0.5, im: 0 });
+  }
+
+  /** Формула комплексного числа: `1 - 2i`, `i`, `-3i`, `0`. */
+  function formatComplex(value) {
+    var real = Math.abs(value.re) < 1e-12 ? 0 : value.re;
+    var imaginary = Math.abs(value.im) < 1e-12 ? 0 : value.im;
+    if (imaginary === 0) return formatNumber(real);
+    var text = formatNumber(Math.abs(imaginary));
+    var imaginaryText = (text === "1" ? "" : text) + "i";
+    if (real === 0) return (imaginary < 0 ? "-" : "") + imaginaryText;
+    return formatNumber(real) + (imaginary < 0 ? " - " : " + ") + imaginaryText;
+  }
+
+  function complexFunction(name, args) {
+    var z = toComplex(args[0]);
+    switch (name) {
+      case "sin":
+        return { re: Math.sin(z.re) * Math.cosh(z.im), im: Math.cos(z.re) * Math.sinh(z.im) };
+      case "cos":
+        return { re: Math.cos(z.re) * Math.cosh(z.im), im: -Math.sin(z.re) * Math.sinh(z.im) };
+      case "tan":
+        return cDiv(complexFunction("sin", [z]), complexFunction("cos", [z]));
+      case "sinh":
+        return { re: Math.sinh(z.re) * Math.cos(z.im), im: Math.cosh(z.re) * Math.sin(z.im) };
+      case "cosh":
+        return { re: Math.cosh(z.re) * Math.cos(z.im), im: Math.sinh(z.re) * Math.sin(z.im) };
+      case "tanh":
+        return cDiv(complexFunction("sinh", [z]), complexFunction("cosh", [z]));
+      case "exp":
+        return cExp(z);
+      case "ln":
+      case "log":
+        return cLog(z);
+      case "log10":
+        return cDiv(cLog(z), { re: Math.LN10, im: 0 });
+      case "log2":
+        return cDiv(cLog(z), { re: Math.LN2, im: 0 });
+      case "sqrt":
+        return cSqrt(z);
+      case "abs":
+        return Math.hypot(z.re, z.im);
+      case "arg":
+        return Math.atan2(z.im, z.re);
+      case "Re":
+        return z.re;
+      case "Im":
+        return z.im;
+      case "conj":
+        return { re: z.re, im: -z.im };
+      case "pow":
+        return cPow(toComplex(args[0]), toComplex(args[1]));
+      default:
+        throw new Error("функция " + name + " не поддерживается для комплексных чисел");
+    }
+  }
+
+  function complexBinary(op, a, b) {
+    if (op === "+") return cAdd(a, b);
+    if (op === "-") return cSub(a, b);
+    if (op === "*") return cMul(a, b);
+    if (op === "/") return cDiv(a, b);
+    if (op === "^") return cPow(a, b);
+    throw new Error("операция " + op + " не определена для комплексных чисел");
+  }
+
   // ------------------------------------------------------------ вычисление
   function factorial(n) {
     if (n < 0 || Math.abs(n - Math.round(n)) > 1e-9) throw new Error("факториал: нужно целое ≥ 0");
@@ -423,8 +551,11 @@
       case "var":
         if (Object.prototype.hasOwnProperty.call(vars, node.name)) return vars[node.name];
         throw new Error("неизвестная переменная: " + node.name);
-      case "un":
-        return node.op === "-" ? -evaluate(node.a, vars) : evaluate(node.a, vars);
+      case "un": {
+        var operand = evaluate(node.a, vars);
+        if (node.op !== "-") return operand;
+        return isComplex(operand) ? { re: -operand.re, im: -operand.im } : -operand;
+      }
       case "bin":
         return evaluateBinary(node, vars);
       case "eq":
@@ -449,6 +580,7 @@
   function evaluateBinary(node, vars) {
     var left = evaluate(node.l, vars);
     var right = evaluate(node.r, vars);
+    if (isComplex(left) || isComplex(right)) return complexBinary(node.op, toComplex(left), toComplex(right));
     switch (node.op) {
       case "+":
         return left + right;
@@ -528,9 +660,22 @@
 
     if (name === "factorial") return factorial(evaluate(args[0], vars));
 
+    var values = evaluateArgs(args, vars);
+    if (values.some(isComplex)) return complexFunction(name, values);
+
+    // Отрицательный аргумент — уходим в комплексную плоскость.
+    if (name === "sqrt" && values.length === 1 && values[0] < 0) {
+      return { re: 0, im: Math.sqrt(-values[0]) };
+    }
+    if ((name === "ln" || name === "log" || name === "log10" || name === "log2") &&
+        values.length === 1 && values[0] < 0) {
+      var base = name === "log10" ? Math.LN10 : (name === "log2" ? Math.LN2 : 1);
+      return { re: Math.log(-values[0]) / base, im: Math.PI / base };
+    }
+
     var fn = FUNCS[name];
     if (fn === void 0) throw new Error("неизвестная функция: " + name);
-    return fn.apply(null, evaluateArgs(args, vars));
+    return fn.apply(null, values);
   }
 
   // -------------------------------------------------------- символьная производная
@@ -1239,6 +1384,9 @@
       case "num":
         return { value: node.value, dim: {} };
       case "const":
+        if (isComplex(CONSTANTS[node.name])) {
+          throw new Error("комплексные числа не поддерживаются вместе с единицами");
+        }
         return { value: CONSTANTS[node.name], dim: Object.assign({}, CONST_DIM[node.name] || {}) };
       case "var":
         if (scope !== void 0 && Object.prototype.hasOwnProperty.call(scope, node.name)) {
@@ -2114,6 +2262,10 @@
   }
 
   function formatResult(result) {
+    if (isComplex(result)) {
+      var complexText = formatComplex(result);
+      return { ok: true, latex: complexText, text: complexText };
+    }
     if (Array.isArray(result)) {
       if (result.length > 0 && Array.isArray(result[0])) {
         return { ok: true, latex: matrixLatex(result), text: matrixText(result) };
