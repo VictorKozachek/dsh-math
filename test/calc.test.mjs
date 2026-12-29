@@ -39,6 +39,36 @@ test("ряды Тейлора", () => {
   assert.match(cosine.latex, /\\frac\{1\}\{2\}/);
 });
 
+test("неравенства и интервалы", () => {
+  const above = C.compute("solve(x^2 - 1 > 0, x)");
+  assert.equal(above.ok, true);
+  assert.match(above.latex, /\(-\\infty, -1\)/);
+  assert.match(above.latex, /\(1, \\infty\)/);
+  assert.ok(above.text.includes("∪"));
+
+  const between = C.compute("solve(x^2 - 1 < 0, x)");
+  assert.match(between.latex, /\(-1, 1\)/);
+
+  const nonStrict = C.compute("solve(x^2 - 1 >= 0, x)");
+  assert.match(nonStrict.latex, /\(-\\infty, -1\]/);
+  assert.match(nonStrict.latex, /\[1, \\infty\)/);
+
+  assert.match(C.compute("solve(x^2 > 0, x)").latex, /\(-\\infty, 0\)/);
+  assert.match(C.compute("solve(x >= 2, x)").latex, /\[2, \\infty\)/);
+  assert.match(C.compute("solve(x^2 + 1 > 0, x)").latex, /-\\infty, \\infty/);
+  assert.equal(C.compute("solve(x^2 + 1 < 0, x)").text, "нет решений");
+
+  // без знака «=» в сообщении и без указания переменной
+  const natural = C.findCalc("solve(x^2 - 1 > 0, x)", 0);
+  assert.ok(natural);
+  assert.ok(natural.data.text.includes("∞"));
+  assert.ok(C.compute("x^2 - 1 > 0").ok);
+
+  // тригонометрия в пределах диапазона
+  const trig = C.compute("solve(sin(x) >= 0, x, 0, 6.2832)");
+  assert.match(trig.latex, /\[0, 3\.14159\]/);
+});
+
 test("пределы", () => {
   assert.equal(C.compute("limit(sin(x)/x, x, 0)").text, "1");
   assert.equal(C.compute("limit((x^2-1)/(x-1), x, 1)").text, "2");

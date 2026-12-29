@@ -175,6 +175,22 @@ eigenmodes (real exponents, or damped oscillations e^{at}(cos ωt, sin ωt)), so
 all variables on one SVG (solid, dashed, dotted + legend). Nonlinear systems fall
 back to the numeric table.
 
+### Inequalities and intervals
+
+| You type | You get |
+|---|---|
+| `= solve(x^2 - 1 > 0, x)` | x ∈ (−∞, −1) ∪ (1, ∞) |
+| `= solve(x^2 - 1 <= 0, x)` | x ∈ [−1, 1] |
+| `= solve(x^2 > 0, x)` | x ∈ (−∞, 0) ∪ (0, ∞) (touching root found) |
+| `= solve(sin(x) >= 0, x, 0, 6.2832)` | x ∈ [0, 3.14159] |
+| `= x^2 - 1 > 0` | the same, solved automatically |
+
+Comparisons `> < >= <=` are allowed inside `solve` and at the top level of a
+`= …` line. Roots are found numerically (sign changes plus touching roots of
+even multiplicity); for polynomial inequalities the intervals extend to ±∞,
+otherwise the given (or default −10…10) range limits them. Non-strict
+inequalities include the roots where the expression vanishes.
+
 ### Limits, Taylor series, sums
 
 | You type | You get |
