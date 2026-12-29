@@ -23,6 +23,38 @@ test("неявное умножение", () => {
   assert.equal(C.compute("3sin(pi/2)").text, "3");
 });
 
+test("ряды Тейлора", () => {
+  const sine = C.compute("series(sin(x), x, 0, 5)");
+  assert.equal(sine.ok, true);
+  assert.match(sine.latex, /\\frac\{1\}\{6\}/);
+  assert.match(sine.latex, /x\^\{3\}/);
+  assert.match(sine.latex, /x\^\{5\}/);
+  assert.match(sine.latex, /\\mathcal\{O\}/);
+
+  const geometric = C.compute("series(1/(1-x), x, 0, 3)");
+  assert.match(geometric.latex, /1 \+ x/);
+  assert.match(geometric.latex, /x\^\{3\}/);
+
+  const cosine = C.compute("series(cos(x), x)");
+  assert.match(cosine.latex, /\\frac\{1\}\{2\}/);
+});
+
+test("пределы", () => {
+  assert.equal(C.compute("limit(sin(x)/x, x, 0)").text, "1");
+  assert.equal(C.compute("limit((x^2-1)/(x-1), x, 1)").text, "2");
+  assert.equal(C.compute("limit((1+1/x)^x, x, inf)").text, "2.71828183");
+  assert.equal(C.compute("limit(1/x, x, inf)").text, "0");
+  assert.equal(C.compute("limit(1/x, x, 0)").ok, false);
+  assert.equal(C.compute("limit(sin(1/x), x, 0)").ok, false);
+});
+
+test("численные суммы", () => {
+  assert.equal(C.compute("sum(k^2, k, 1, 100)").text, "338350");
+  assert.equal(C.compute("sum(1/k^2, k, 1, 1000)").ok, true);
+  assert.equal(C.compute("sum([1,2,3])").text, "6");
+  assert.equal(C.compute("sum(k, k, 1, 1.5)").ok, false);
+});
+
 test("комплексные числа", () => {
   assert.equal(C.compute("(1+i)(1-i)").text, "2");
   assert.equal(C.compute("i^2").text, "-1");

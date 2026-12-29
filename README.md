@@ -175,6 +175,24 @@ eigenmodes (real exponents, or damped oscillations e^{at}(cos ωt, sin ωt)), so
 all variables on one SVG (solid, dashed, dotted + legend). Nonlinear systems fall
 back to the numeric table.
 
+### Limits, Taylor series, sums
+
+| You type | You get |
+|---|---|
+| `= limit(sin(x)/x, x, 0)` | 1 |
+| `= limit((x^2-1)/(x-1), x, 1)` | 2 |
+| `= limit((1+1/x)^x, x, inf)` | 2.71828183 (e) |
+| `= limit(1/x, x, inf)` | 0 |
+| `= series(sin(x), x, 0, 5)` | x − x³/6 + x⁵/120 + O(x⁶) |
+| `= series(1/(1-x), x, 0, 3)` | 1 + x + x² + x³ + O(x⁴) |
+| `= sum(k^2, k, 1, 100)` | 338350 |
+
+`limit` is numeric and two-sided at a point; for `a = inf` it samples large x
+with Richardson extrapolation. Divergent or oscillating limits stay as plain
+text. `series(expr, x[, x0[, n]])` is the Taylor expansion around x0 (n ≤ 12,
+coefficients as fractions where neat). `sum(expr, k, a, b)` sums for integer k;
+`sum([1,2,3])` over a vector still works.
+
 ### Complex numbers
 
 | You type | You get |

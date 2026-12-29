@@ -20,6 +20,7 @@
   /** Физические постоянные в СИ; значения — CODATA 2018. */
   var CONSTANTS = {
     i: { re: 0, im: 1 },
+    inf: Infinity,
     pi: Math.PI,
     tau: 2 * Math.PI,
     e: Math.E,
@@ -36,6 +37,7 @@
     mu0: 1.25663706212e-6,
     G: 6.6743e-11,
     g: 9.80665,
+    inf: Infinity,
   };
 
   /** LaTeX-имена постоянных для результата. */
@@ -653,6 +655,29 @@
       return matrixOperation(name, args, vars);
     }
 
+    if (name === "series") {
+      if (args.length < 2 || args.length > 4) throw new Error("series(expr, x[, x0[, n]])");
+      var sVar = requireVar(args[1], "series");
+      var sAt = args.length > 2 ? evaluate(args[2], vars) : 0;
+      var sN = args.length > 3 ? evaluate(args[3], vars) : 5;
+      if (!isFinite(sAt)) throw new Error("series: точка разложения должна быть конечной");
+      if (!(sN >= 0) || sN > 12 || Math.abs(sN - Math.round(sN)) > 1e-9) throw new Error("series: порядок от 0 до 12");
+      return { symbolic: taylorSeries(args[0], sVar, sAt, Math.round(sN)) };
+    }
+
+    if (name === "limit") {
+      if (args.length !== 3) throw new Error("limit(expr, x, a)");
+      var lVar = requireVar(args[1], "limit");
+      var lAt = evaluate(args[2], vars);
+      return { value: numericLimit(functionOf(args[0], lVar), lAt) };
+    }
+
+    if (name === "sum" && args.length === 4 && isVar(args[1])) {
+      var kFrom = evaluate(args[2], vars);
+      var kTo = evaluate(args[3], vars);
+      return { value: sumNumeric(args[0], args[1].name, kFrom, kTo) };
+    }
+
     if (name === "mean" || name === "median" || name === "var" || name === "std" || name === "sum") {
       return statistic(name, args, vars);
     }
@@ -803,6 +828,172 @@
       return evaluate(target, scope);
     };
     return { roots: solveNumeric(fn, -100, 100), name: name };
+  }
+
+  // ------------------------------------------------------------ ряды и пределы
+  /** Рациональное приближение числа (для красивых коэффициентов Тейлора). */
+  function rationalOf(value, maxDenominator) {
+    var sign = value < 0 ? -1 : 1;
+    var x = Math.abs(value);
+    var h0 = 0;
+    var h1 = 1;
+    var k0 = 1;
+    var k1 = 0;
+    var b = x;
+    for (var i = 0; i < 30; i += 1) {
+      var a = Math.floor(b);
+      var h2 = a * h1 + h0;
+      var k2 = a * k1 + k0;
+      if (k2 > maxDenominator) break;
+      h0 = h1;
+      h1 = h2;
+      k0 = k1;
+      k1 = k2;
+      if (Math.abs(x - h1 / k1) < 1e-9 * Math.max(1, x)) return { p: sign * h1, q: k1 };
+      var frac = b - a;
+      if (frac < 1e-12) break;
+      b = 1 / frac;
+    }
+    return null;
+  }
+
+  /** Коэффициент Тейлора в LaTeX: дроби, где это красиво. */
+  function coefficientTex(value) {
+    if (isZero(value)) return "0";
+    var rat = rationalOf(value, 1000);
+    if (rat !== null) {
+      if (rat.q === 1) return String(rat.p);
+      return (rat.p < 0 ? "-" : "") + "\\frac{" + Math.abs(rat.p) + "}{" + rat.q + "}";
+    }
+    return formatNumber(Number(value.toPrecision(8)));
+  }
+
+  /** Ряд Тейлора до порядка n: коэффициенты по производным в точке x0. */
+  function taylorSeries(ast, varName, at, order) {
+    var node = ast;
+    var parts = [];
+    var shift = isZero(at) ? varName : "\\left(" + varName + " - " + texNumber(at) + "\\right)";
+    for (var k = 0; k <= order; k += 1) {
+      var scope = {};
+      scope[varName] = at;
+      var value;
+      try {
+        value = evaluate(node, scope);
+      } catch (error) {
+        throw new Error("series: производная порядка " + k + " не определена в точке разложения");
+      }
+      if (!isFinite(value)) {
+        throw new Error("series: выражение не определено в точке разложения (порядок " + k + ")");
+      }
+      var coefficient = value / factorial(k);
+      if (k < order) node = simplify(differentiate(node, varName));
+      if (isZero(coefficient)) continue;
+
+      var power;
+      if (k === 0) power = "";
+      else if (k === 1) power = shift;
+      else power = (isZero(at) ? varName : shift) + "^{" + k + "}";
+
+      var text;
+      if (k > 0 && isZero(coefficient - 1)) text = "";
+      else if (k > 0 && isZero(coefficient + 1)) text = "-";
+      else text = coefficientTex(coefficient);
+      parts.push(text + power);
+    }
+    parts.push("\\mathcal{O}\\left(" + (isZero(at) ? varName : shift) + "^{" + (order + 1) + "}\\right)");
+    return joinSum(parts);
+  }
+
+  /** Значение функции в точке (NaN при ошибке). */
+  function tryNumber(fn, at) {
+    try {
+      var value = fn(at);
+      return typeof value === "number" ? value : NaN;
+    } catch (error) {
+      return NaN;
+    }
+  }
+
+  /** Односторонний предел по последовательности шагов. */
+  function sideLimit(fn, at, sign) {
+    var values = [];
+    var steps = [1e-3, 1e-5, 1e-7];
+    for (var i = 0; i < steps.length; i += 1) {
+      var value = tryNumber(fn, at + sign * steps[i]);
+      if (isFinite(value)) values.push(value);
+    }
+    if (values.length < 2) return null;
+    var last = values[values.length - 1];
+    var previous = values[values.length - 2];
+    if (Math.abs(last) > 1e10) return { diverge: true };
+    if (Math.abs(last - previous) > 1e-3 * (1 + Math.abs(last))) return null;
+    return { value: last };
+  }
+
+  /** Округлить почти целые/почти простые значения. */
+  function tidyNumber(value) {
+    if (Math.abs(value) < 1e-10) return 0;
+    if (Math.abs(value - Math.round(value)) < 1e-7 * Math.max(1, Math.abs(value))) return Math.round(value);
+    return Number(value.toPrecision(10));
+  }
+
+  /** Численный предел: двусторонний, а также при x → ±∞. */
+  function numericLimit(fn, at) {
+    if (at === Infinity || at === -Infinity) {
+      var direction = at === Infinity ? 1 : -1;
+      var points = [1e3, 1e5, 1e7];
+      var sequence = [];
+      for (var i = 0; i < points.length; i += 1) {
+        var valueAt = tryNumber(fn, direction * points[i]);
+        if (isFinite(valueAt)) sequence.push(valueAt);
+      }
+      if (sequence.length < 2) throw new Error("limit: не удалось вычислить");
+      var last = sequence[sequence.length - 1];
+      var previous = sequence[sequence.length - 2];
+      if (Math.abs(last) > 1e10) throw new Error("limit: расходится");
+      if (Math.abs(last - previous) > 1e-2 * (1 + Math.abs(last))) throw new Error("limit: не сходится");
+      // Экстраполяция Ричардсона: v(x) = L + a/x → L ≈ (r·v(rx) − v(x))/(r − 1).
+      var ratio = points[points.length - 1] / points[points.length - 2];
+      return tidyNumber((ratio * last - previous) / (ratio - 1));
+    }
+
+    var direct = tryNumber(fn, at);
+    var left = sideLimit(fn, at, -1);
+    var right = sideLimit(fn, at, 1);
+    if (left !== null && left.diverge && right !== null && right.diverge) throw new Error("limit: расходится");
+    var hasLeft = left !== null && left.value !== void 0;
+    var hasRight = right !== null && right.value !== void 0;
+    if (hasLeft && hasRight) {
+      if (Math.abs(left.value - right.value) > 1e-3 * (1 + Math.abs(left.value))) {
+        throw new Error("limit: левый и правый пределы разные");
+      }
+      return tidyNumber((left.value + right.value) / 2);
+    }
+    if (hasRight) return tidyNumber(right.value);
+    if (hasLeft) return tidyNumber(left.value);
+    if (direct === Infinity || direct === -Infinity) throw new Error("limit: расходится");
+    if (isFinite(direct)) return tidyNumber(direct);
+    throw new Error("limit: не определён");
+  }
+
+  /** Численная сумма ∑ f(k) при k = a…b. */
+  function sumNumeric(ast, varName, from, to) {
+    if (!isFinite(from) || !isFinite(to)) throw new Error("sum: пределы должны быть конечными");
+    if (Math.abs(from - Math.round(from)) > 1e-9 || Math.abs(to - Math.round(to)) > 1e-9) {
+      throw new Error("sum: пределы должны быть целыми");
+    }
+    var start = Math.round(from);
+    var end = Math.round(to);
+    if (end - start > 200000) throw new Error("sum: слишком много слагаемых (максимум 200000)");
+    var total = 0;
+    for (var k = start; k <= end; k += 1) {
+      var scope = {};
+      scope[varName] = k;
+      var value = evaluate(ast, scope);
+      if (!isFinite(value)) throw new Error("sum: слагаемое не определено при k = " + k);
+      total += value;
+    }
+    return total;
   }
 
   // ---------------------------------------------------------- статистика
