@@ -292,7 +292,7 @@ test("правило регистрируется в uiConversation, ренде�
   const filtered = await tagSource.candidates({}, { query: "sol" });
   assert.deepEqual(filtered.map((item) => item.value), ["#solve"]);
   const all = await tagSource.candidates({}, { query: "" });
-  assert.equal(all.length, 7);
+  assert.equal(all.length, 8);
   assert.deepEqual(tagSource.onPick({ candidate: { value: "#solve", name: "solve" } }), { text: "#solve " });
 
   // палитра: символы вставляются в $…$

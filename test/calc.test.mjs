@@ -23,6 +23,49 @@ test("неявное умножение", () => {
   assert.equal(C.compute("3sin(pi/2)").text, "3");
 });
 
+test("векторный анализ", () => {
+  const gradient = C.compute("grad(x^2*y, x, y)");
+  assert.equal(gradient.ok, true);
+  assert.match(gradient.latex, /2x/);
+  assert.match(gradient.latex, /x\^\{2\}/);
+  assert.match(gradient.latex, /pmatrix/);
+
+  assert.equal(C.compute("div([x^2, x*y], x, y)").text, "3x");
+  assert.equal(C.compute("curl([-y, x], x, y)").text, "2");
+  assert.match(C.compute("curl([-y, x, 0], x, y, z)").latex, /pmatrix/);
+  assert.match(C.compute("lap(x^2*y + sin(x), x, y)").text, /2y - 2/);
+});
+
+test("3D-график", () => {
+  const surface = C.findCalc("plot3(sin(x)*cos(y), x, y, -3, 3, -3, 3)", 0);
+  assert.ok(surface);
+  assert.ok(surface.data.svg.startsWith("<svg"));
+  assert.match(surface.data.svg, /<path/);
+  assert.match(surface.data.text, /z: min = -0\.99/);
+
+  const paraboloid = C.findCalc("= plot3(x^2 + y^2, x, y, -2, 2, -2, 2)", 0);
+  assert.ok(paraboloid);
+  assert.match(paraboloid.data.text, /max = 8/);
+});
+
+test("параметры в ОДУ и системах", () => {
+  const ode = C.findCalc("#ode y' = -k*y, y(0) = 1, k = 2, x = 0..5", 0);
+  assert.ok(ode);
+  assert.match(ode.data.latex, /e\}\^\{-2x\}/);
+
+  const decimal = C.findCalc("#ode y' = -k*y, y(0) = 1, k = 2.5, x = 0..5", 0);
+  assert.ok(decimal);
+  assert.match(decimal.data.latex, /-2\.5x/);
+
+  const system = C.findCalc("#sys x' = -k*x, x(0) = 1, k = 3, t = 0..4", 0);
+  assert.ok(system);
+  assert.match(system.data.latex, /-3t/);
+
+  const initial = C.findCalc("#ode y' = -y, y(0) = k, k = 2, x = 0..3", 0);
+  assert.ok(initial);
+  assert.match(initial.data.latex, /2\\mathrm/);
+});
+
 test("ряды Тейлора", () => {
   const sine = C.compute("series(sin(x), x, 0, 5)");
   assert.equal(sine.ok, true);

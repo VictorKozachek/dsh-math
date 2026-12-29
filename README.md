@@ -139,8 +139,8 @@ from the integrand. `#diff` defaults to `x`, `#eval` is just the value.
 | `#ode y'' = -y + sin(x), y(0) = 0, y'(0) = 0, x = 0..20` | **resonance**: y = 0.5 sin x − 0.5x cos x |
 
 Syntax: the equation (`y'` or `y''`), initial conditions (`y(x0) = …`, and
-`y'(x0) = …` for the second order), and optionally the range `x = a..b`
-(defaults to `x0..x0+1`). Solved numerically by the classic 4th-order Runge–Kutta
+`y'(x0) = …` for the second order), optional parameters (`k = 2`, also in `#sys`)
+and optionally the range `x = a..b` (defaults to `x0..x0+1`). Solved numerically by the classic 4th-order Runge–Kutta
 with 2000 steps; the result is a 5-point table. Wrong or incomplete input stays
 plain text.
 
@@ -174,6 +174,30 @@ eigenmodes (real exponents, or damped oscillations e^{at}(cos ωt, sin ωt)), so
 **solution function is always shown**. `numeric` adds the RK4 table, `plot` draws
 all variables on one SVG (solid, dashed, dotted + legend). Nonlinear systems fall
 back to the numeric table.
+
+### Vector analysis
+
+| You type | You get |
+|---|---|
+| `= grad(x^2*y, x, y)` | column vector (2xy, x²) |
+| `= div([x^2, x*y], x, y)` | 3x |
+| `= curl([-y, x], x, y)` | 2 (2D scalar curl) |
+| `= curl([-y, x, 0], x, y, z)` | (0, 0, 2) |
+| `= lap(x^2*y + sin(x), x, y)` | 2y − 2 sin x |
+
+`grad`/`lap` take an expression and any number of variables; `div`/`curl` take a
+vector literal `[Fx, Fy, …]` followed by the coordinates. Everything is symbolic
+(derivatives via the same engine as `diff`); like terms are combined.
+
+### 3D surfaces
+
+| You type | You get |
+|---|---|
+| `= plot3(sin(x)*cos(y), x, y, -3, 3, -3, 3)` | z = f(x, y) as a wireframe |
+| `#plot3 x^2 + y^2, x, y, -2, 2, -2, 2` | a paraboloid |
+
+The surface is drawn locally as an isometric wireframe SVG (19×19 grid) with the
+z-range in the caption; it is click-to-download like the 2D charts.
 
 ### Inequalities and intervals
 
