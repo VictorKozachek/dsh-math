@@ -3,6 +3,16 @@
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [SemVer](https://semver.org/lang/ru/).
 
+## [0.22.0] — 2026-12-29
+
+### Добавлено
+
+- **Палитра символов** в меню композера: вторая группа `symbols` рядом с
+  тегами — греческие буквы, `\frac`, `\sqrt`, `\sum`, `\int`, `\limit`,
+  `\partial`, `\nabla`, `\hbar`, `\infty`, сравнения, `\ket`, `\bra`,
+  `\braket`, `\abs`, `\norm`, `\dv`, `\pdv`, `\Tr`, `\ce`, `{pmatrix}`,
+  `\begin{cases}`. Вставляется сразу в `$…$`, поэтому рендерится сразу.
+
 ## [0.21.0] — 2026-12-29
 
 ### Добавлено

@@ -281,9 +281,12 @@ test("правило регистрируется в uiConversation, ренде�
   // обычное равенство не считается вычислением
   assert.equal(byId("user-calc").match("x = 2", 0), undefined);
 
-  // меню тегов: / → #solve и т.п.
-  assert.equal(sources.length, 1);
-  const tagSource = sources[0];
+  // меню: / → теги и палитра символов
+  assert.equal(sources.length, 2);
+  const tagSource = sources.find((source) => source.name === "math");
+  const symbolSource = sources.find((source) => source.name === "symbols");
+  assert.ok(tagSource);
+  assert.ok(symbolSource);
   assert.equal(tagSource.trigger, "/");
   assert.equal(tagSource.name, "math");
   const filtered = await tagSource.candidates({}, { query: "sol" });
@@ -291,6 +294,15 @@ test("правило регистрируется в uiConversation, ренде�
   const all = await tagSource.candidates({}, { query: "" });
   assert.equal(all.length, 7);
   assert.deepEqual(tagSource.onPick({ candidate: { value: "#solve", name: "solve" } }), { text: "#solve " });
+
+  // палитра: символы вставляются в $…$
+  const symbols = await symbolSource.candidates({}, { query: "fra" });
+  assert.equal(symbols[0].name, "frac");
+  assert.equal(symbols[0].value, "$\\frac{a}{b}$");
+  assert.deepEqual(
+    symbolSource.onPick({ candidate: { label: "\\alpha", value: "$\\alpha$" } }),
+    { text: "$\\alpha$" },
+  );
 
   assert.equal(slots.length, 3);
   const nodeSlots = slots.filter((slot) => slot.callback().descriptor.name === "conversation.user.text.node");

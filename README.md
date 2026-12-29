@@ -247,6 +247,10 @@ draft, with a one-line syntax example in the description. The shell detects only
 `/` and `@` as triggers (that list lives in the core), so the menu opens on `/`
 while the inserted text already starts with `#`.
 
+The same menu has a **symbols** group: Greek letters, `\frac`, `\sqrt`, `\sum`,
+`\int`, `\ket`, `\braket`, `\dv`, `\pdv`, `\Tr`, `\ce`, matrices and cases.
+Picked symbols are inserted already wrapped in `$…$`, so they render right away.
+
 ### Statistics
 
 | You type | You get |
