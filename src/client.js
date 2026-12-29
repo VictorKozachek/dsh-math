@@ -416,7 +416,8 @@ window.__ModuleLoader__.load({
       badge.type = "button";
       badge.className = "dsh-math-err";
       badge.textContent = "formula";
-      badge.title = "Formula is not parsed: " + (result.reason || reason || "KaTeX error");
+      badge.title = "Formula is not parsed: " + (result.reason || reason || "KaTeX error") +
+        (result.suggestion ? " — " + result.suggestion : "");
 
       const source = document.createElement("code");
       source.className = "dsh-math-src";

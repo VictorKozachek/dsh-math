@@ -226,6 +226,13 @@ lists matching tags (`#ode — …`), `#ode ` shows the full example plus the re
 parts (equation, `y(x0) = …`, optional range). As soon as the line parses, the
 hint is replaced by the computed result.
 
+### LaTeX linter suggestions
+
+When a formula cannot be parsed, the plugin suggests a fix instead of showing only
+the raw source: a typo in a command (`\fracc` → "did you mean \frac?"), an
+unpaired `\left`/`\right` or `\begin`/`\end`, or a missing `}`. In assistant
+replies the hint appears in the badge tooltip; the source stays one click away.
+
 ### Composer preview
 
 While you type, a strip above the input renders the formula you are writing

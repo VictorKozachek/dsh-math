@@ -107,6 +107,81 @@
       .replace(/"/g, "&quot;");
   }
 
+  /** Частые команды KaTeX (для подсказки при опечатке). */
+  var LINT_COMMANDS = (
+    "frac dfrac tfrac sqrt sum prod int iint oint lim infty partial nabla " +
+    "alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa " +
+    "lambda mu nu xi pi rho sigma tau upsilon phi varphi chi psi omega " +
+    "Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega " +
+    "cdot times div pm mp leq geq neq approx equiv sim propto to " +
+    "rightarrow leftarrow Rightarrow Leftarrow leftrightarrow in notin subset supset cup cap " +
+    "forall exists hbar ell ldots cdots vdots ddots quad qquad left right bigl bigr Bigl Bigr " +
+    "begin end text mathrm mathbf mathit mathbb mathcal mathsf operatorname " +
+    "vec hat bar tilde overline underline widehat widetilde dot ddot langle rangle " +
+    "lfloor rfloor lceil rceil limits nolimits binom choose " +
+    "abs norm ket bra braket ip Tr tr dv pdv half eqdef ce pu"
+  ).split(" ");
+
+  /** Расстояние Левенштейна — для «возможно, вы имели в виду …». */
+  function distance(a, b) {
+    var previous = [];
+    var current = [];
+    for (var i = 0; i <= b.length; i += 1) previous[i] = i;
+    for (var j = 1; j <= a.length; j += 1) {
+      current[0] = j;
+      for (var k = 1; k <= b.length; k += 1) {
+        var cost = a[j - 1] === b[k - 1] ? 0 : 1;
+        current[k] = Math.min(
+          current[k - 1] + 1,
+          previous[k] + 1,
+          previous[k - 1] + cost
+        );
+      }
+      previous = current.slice();
+    }
+    return previous[b.length];
+  }
+
+  /** Ближайшая известная команда (или пустая строка). */
+  function nearestCommand(name) {
+    var best = "";
+    var bestDistance = 3;
+    LINT_COMMANDS.forEach(function (candidate) {
+      var d = distance(name, candidate);
+      if (d < bestDistance) {
+        bestDistance = d;
+        best = candidate;
+      }
+    });
+    return best;
+  }
+
+  /**
+   * Подсказка к неразборной формуле: опечатка в команде, скобки, \left/\right.
+   *
+   * @param reason - сообщение KaTeX.
+   * @returns Подсказка по-английски либо пустая строка.
+   */
+  function suggest(reason) {
+    var text = String(reason || "");
+
+    var command = /Undefined control sequence: ([\\@A-Za-z]+)/.exec(text);
+    if (command !== null) {
+      var name = command[1].replace(/^\\+/, "");
+      var near = nearestCommand(name);
+      if (near !== "") return "did you mean \\" + near + "?";
+      return "";
+    }
+
+    if (/\\end/.test(text) && /Expected/i.test(text)) return "check \\begin/\\end pairing";
+    if (/\\right/.test(text) && /Expected/i.test(text)) return "check \\left/\\right pairing";
+    if (/Expected '\\}'|expecting a '\\}'|Unexpected end of input/i.test(text)) {
+      return "check braces: a } is missing";
+    }
+
+    return "";
+  }
+
   /**
    * Отрисовать формулу нашим KaTeX — с макропакетом и mhchem.
    *
@@ -135,7 +210,8 @@
     try {
       return { ok: true, html: katex.renderToString(tex, options), tex: tex };
     } catch (error) {
-      return { ok: false, reason: String((error && error.message) || error), tex: tex };
+      var message = String((error && error.message) || error);
+      return { ok: false, reason: message, suggestion: suggest(message), tex: tex };
     }
   }
 

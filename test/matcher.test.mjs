@@ -62,6 +62,36 @@ test("битая формула даёт ok:false и причину", () => {
   assert.ok(result.reason.length > 0);
 });
 
+test("линтер подсказывает опечатку в команде", () => {
+  const typo = M.render(katex, "\\fracc{1}{2}", {});
+  assert.equal(typo.ok, false);
+  assert.match(typo.suggestion, /did you mean \\frac/);
+
+  const macroTypo = M.render(katex, "\\abss{x}", {});
+  assert.equal(macroTypo.ok, false);
+  assert.match(macroTypo.suggestion, /did you mean \\abs/);
+});
+
+test("линтер подсказывает про скобки и пары", () => {
+  const left = M.render(katex, "\\left( x", {});
+  assert.equal(left.ok, false);
+  assert.ok(left.suggestion.includes("pairing"));
+
+  const env = M.render(katex, "\\begin{matrix} a", {});
+  assert.equal(env.ok, false);
+  assert.ok(env.suggestion.includes("pairing"));
+
+  const brace = M.render(katex, "\\frac{1}{2", {});
+  assert.equal(brace.ok, false);
+  assert.ok(brace.suggestion.includes("braces"));
+});
+
+test("линтер молчит, когда подсказать нечего", () => {
+  const weird = M.render(katex, "\\frac{1}", {});
+  assert.equal(weird.ok, false);
+  assert.equal(typeof weird.suggestion, "string");
+});
+
 test("встроенная формула находится", () => {
   const text = "энергия $E=mc^2$ и всё";
   const candidate = M.findMath(text, 0, katex);
